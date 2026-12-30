@@ -183,7 +183,11 @@
         html.no-botones button, html.no-botones a { transition:none !important; transform:none !important; }
         html.no-desenfoque * { backdrop-filter:none !important; }
         html.no-desenfoque .fade-in { animation-name:entra; }
+        html:not(.es-admin) :is([onclick^="openSubjectModal"], [onclick^="openExamModal"], [onclick^="editSubject"], [onclick^="deleteSubject"], [onclick^="editExam"], [onclick^="deleteExam"]) { display:none !important; }
+        #modal-exam label:has(#exam-done), #exam-grade { display:none; }
+        .ajeno :is([onclick^="togglePinActiveNote"], [onclick^="deleteActiveNote"]), #btn-publish-note { display:none !important; }
     </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-surface-950 dark:text-zinc-100 font-sans antialiased min-h-screen flex flex-col lg:flex-row transition-colors duration-200 selection:bg-indigo-500/30">
 
@@ -913,6 +917,9 @@
             <div class="flex justify-between items-center"><h3 class="text-lg font-bold">Update Log</h3><button onclick="closeModal('modal-log')" class="px-3 py-1 text-sm font-bold">Cerrar</button></div>
             <p class="text-xs text-slate-500 dark:text-zinc-400">30 de diciembre de 2026</p>
             <ul class="space-y-2 text-sm">
+                <li><b>Tu perfil en tu cuenta.</b> Nombre, foto y personalización te siguen en cualquier dispositivo.</li>
+                <li><b>Materias y fechas para todos.</b> Las carga el admin y le aparecen a todo el curso.</li>
+                <li><b>Apuntes compartidos.</b> Todos pueden leer los de todos; cada uno edita los suyos.</li>
                 <li><b>Diseño nuevo.</b> Más cálido y suave, con letra y bordes redondeados.</li>
                 <li><b>A tu gusto.</b> 5 colores, 6 fondos o tu propia imagen de fondo, desde el botón de la paleta.</li>
                 <li><b>Foto de perfil.</b> Cambiala tocando tu perfil. También podés poner tu nombre.</li>
@@ -986,7 +993,7 @@
             lucide.createIcons();
             if (wbCtx) wbRedraw();
         }
-        function toggleTheme() { applyTheme(!document.documentElement.classList.contains('dark')); }
+        function toggleTheme() { applyTheme(!document.documentElement.classList.contains('dark')); programarNube(); }
 
         // ---------- NAVEGACIÓN & MODALES ----------
         function toggleSidebar() {
@@ -1140,6 +1147,7 @@
             state.profile.name = document.getElementById('local-name-input').value.trim() || 'Estudiante';
             state.profile.color = document.getElementById('local-color-input').value;
             localStorage.setItem(LS_PROFILE_KEY, JSON.stringify(state.profile));
+            programarNube();
             updateProfileUI(); closeModal('modal-auth'); showToast('Nombre y color guardados');
         }
 
@@ -1351,7 +1359,7 @@
             const list = [...state.notes]
                 .sort((a, b) => (b.style?.pinned ? 1 : 0) - (a.style?.pinned ? 1 : 0))
                 .filter(n => {
-                    if (notesTab === 'public') return !!n.style?.is_public;
+                    if (notesTab === 'public') return true;
                     if (myId && n.user_id && n.user_id !== myId) return false;
                     return true;
                 })
@@ -1360,7 +1368,7 @@
             document.getElementById('notes-list').innerHTML = list.map(n => {
                 const sub = getSubject(n.subject_id);
                 const active = n.id === state.activeNoteId;
-                const badge = n.style?.is_public ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Público</span>` : '';
+                const badge = n.style?.autor ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15">${esc(n.style.autor)}</span>` : '';
                 return `<button onclick="openNote('${n.id}')" class="w-full text-left p-3 rounded-xl border transition-all ${active ? 'bg-indigo-500/10 border-indigo-500/40' : 'bg-white dark:bg-surface-900 border-slate-200 dark:border-zinc-800 hover:border-indigo-500/30'}">
                     <div class="flex items-center justify-between gap-2 mb-1">
                         <span class="text-[10px] font-semibold" style="color:${sub.color}">${esc(sub.emoji)} ${esc(sub.name)}</span>
@@ -1368,7 +1376,7 @@
                     </div>
                     <p class="text-xs font-bold truncate">${esc(n.title || 'Sin título')}</p>
                 </button>`;
-            }).join('') || `<p class="text-xs text-slate-400 p-3 text-center">${notesTab === 'public' ? 'Todavía no hay apuntes publicados.' : 'No tenés apuntes acá.'}</p>`;
+            }).join('') || `<p class="text-xs text-slate-400 p-3 text-center">${notesTab === 'public' ? 'Todavía no hay apuntes.' : 'No tenés apuntes acá.'}</p>`;
             if (!state.activeNoteId && list.length > 0) openNote(list[0].id);
             lucide.createIcons();
         }
@@ -1427,6 +1435,7 @@
                     content: document.getElementById('note-editor-content').innerHTML,
                     style: {
                         ...(state.notes[idx].style || {}),
+                        autor: state.profile.name,
                         font: document.getElementById('note-font-select').value,
                         size: document.getElementById('note-size-select').value,
                         paper: document.getElementById('note-paper-select').value
@@ -2176,6 +2185,7 @@
                     <p class="text-xs font-semibold">${esc(e.title)}</p>
                     <p class="text-xs text-slate-500 dark:text-zinc-400">${esc(e.notes || '')}</p>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-800">
+                        <input value="${esc(e.grade || '').replace(/"/g, '&quot;')}" onchange="ponerNota('${e.id}', this.value)" placeholder="Mi nota" aria-label="Mi nota" class="w-16 px-2 py-1 rounded-lg text-xs bg-slate-100 dark:bg-surface-850">
                         <button onclick="toggleExam('${e.id}')" class="text-xs font-semibold text-emerald-500">${e.done ? 'Reabrir' : 'Marcar rendida'}</button>
                         <div class="flex gap-3">
                             <button onclick="editExam('${e.id}')" class="text-xs text-indigo-500">Editar</button>
@@ -2222,7 +2232,7 @@
             if (existingId) {
                 const idx = state.exams.findIndex(x => x.id === existingId);
                 if (idx !== -1) state.exams[idx] = ex;
-                if (state.isConnected && state.user) await state.supabaseClient.from('exams').update({ subject_id: ex.subject_id, title: ex.title, exam_date: ex.exam_date, grade: ex.grade, notes: ex.notes, done: ex.done }).eq('id', existingId);
+                if (state.isConnected && state.user) await state.supabaseClient.from('exams').update({ subject_id: ex.subject_id, title: ex.title, exam_date: ex.exam_date, notes: ex.notes }).eq('id', existingId);
             } else {
                 if (state.isConnected && state.user) {
                     const { data } = await state.supabaseClient.from('exams').insert({ user_id: state.user.id, subject_id: ex.subject_id, title: ex.title, exam_date: ex.exam_date, grade: ex.grade, notes: ex.notes, done: ex.done }).select().single();
@@ -2372,6 +2382,7 @@
         const guardar = (k, v) => {
             try { v ? localStorage.setItem('studysync_' + k, v) : localStorage.removeItem('studysync_' + k); }
             catch { showToast('No hay espacio para guardar. Probá con otra imagen', 'error'); }
+            programarNube();
         };
         const claveFoto = () => 'foto_' + (state.user?.id || 'local');
         function aplicarLook() {
@@ -2436,6 +2447,99 @@
             document.body.appendChild(o); setTimeout(() => o.remove(), 600);
         });
         aplicarAnim();
+        // ---------- PERFIL GUARDADO EN LA CUENTA ----------
+        const CLAVES_LOOK = ['color', 'fondo', 'imagen', 'anim', 'pruebas'];
+        let nubeLista = null, pendiente = null;
+        function programarNube() {
+            if (!state.user || nubeLista !== state.user.id) return;
+            clearTimeout(pendiente);
+            pendiente = setTimeout(subirPerfil, 800);
+        }
+        async function subirPerfil() {
+            clearTimeout(pendiente); pendiente = null;
+            if (!state.user || nubeLista !== state.user.id) return;
+            const datos = { nombre: state.profile.name, colorAvatar: state.profile.color, foto: leer(claveFoto()), tema: document.documentElement.classList.contains('dark') ? 'dark' : 'light' };
+            CLAVES_LOOK.forEach(k => datos[k] = leer(k));
+            const { error } = await state.supabaseClient.from('perfiles').upsert({ user_id: state.user.id, datos, updated_at: new Date().toISOString() });
+            if (error) showToast('No se pudo guardar tu perfil en la cuenta', 'error');
+        }
+        const poner = (k, v) => { try { v ? localStorage.setItem('studysync_' + k, v) : localStorage.removeItem('studysync_' + k); } catch {} };
+        function refrescarPerfil() {
+            apagadas = new Set((leer('anim') || '').split(',').filter(k => ANIMS[k]));
+            aplicarLook(); aplicarAnim(); updateProfileUI();
+        }
+        async function bajarPerfil() {
+            if (!state.user || pendiente) return;
+            const id = state.user.id;
+            const { data, error } = await state.supabaseClient.from('perfiles').select('datos').eq('user_id', id).maybeSingle();
+            if (error) return showToast('No se pudo cargar tu perfil guardado', 'error');
+            if (state.user?.id !== id || pendiente) return;
+            nubeLista = id;
+            if (!data) return subirPerfil();
+            const d = data.datos;
+            state.profile = { name: d.nombre || 'Invitado', color: d.colorAvatar || '#6366f1' };
+            try { localStorage.setItem(LS_PROFILE_KEY, JSON.stringify(state.profile)); } catch {}
+            poner(claveFoto(), d.foto);
+            CLAVES_LOOK.forEach(k => poner(k, d[k]));
+            if (d.tema) applyTheme(d.tema === 'dark');
+            refrescarPerfil();
+        }
+        const syncBase = syncFromSupabase;
+        syncFromSupabase = async function () { await syncBase(); await bajarPerfil(); };
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') bajarPerfil();
+            else if (pendiente) subirPerfil();
+        });
+        const salirBase = supabaseSignOut;
+        supabaseSignOut = async function () {
+            if (pendiente) await subirPerfil();
+            const foto = claveFoto();
+            nubeLista = null;
+            [foto, ...CLAVES_LOOK].forEach(k => poner(k, null));
+            try { localStorage.removeItem(LS_PROFILE_KEY); } catch {}
+            state.profile = { name: 'Invitado', color: '#6366f1' };
+            await salirBase();
+            refrescarPerfil();
+        };
+        // ---------- ADMIN, PRUEBAS Y APUNTES ----------
+        const misPruebas = () => { try { return JSON.parse(leer('pruebas')) || {}; } catch { return {}; } };
+        function mezclarPruebas() {
+            const m = misPruebas();
+            state.exams.forEach(e => { e.done = !!m[e.id]?.done; e.grade = m[e.id]?.grade || ''; });
+        }
+        function guardarPrueba(id, cambio) {
+            const m = misPruebas(); m[id] = { ...m[id], ...cambio };
+            guardar('pruebas', JSON.stringify(m)); mezclarPruebas(); renderAll();
+        }
+        toggleExam = id => guardarPrueba(id, { done: !misPruebas()[id]?.done });
+        const ponerNota = (id, nota) => guardarPrueba(id, { grade: nota.trim().slice(0, 10) });
+        const limpiar = html => window.DOMPurify ? DOMPurify.sanitize(html || '') : esc(html || '');
+        const perfilSync = syncFromSupabase;
+        syncFromSupabase = async function () {
+            const { data } = await state.supabaseClient.rpc('es_admin');
+            document.documentElement.classList.toggle('es-admin', data === true);
+            await perfilSync();
+            state.notes.forEach(n => n.content = limpiar(n.content));
+            mezclarPruebas(); state.activeNoteId = null; renderAll();
+        };
+        const esAjeno = () => {
+            const n = state.notes.find(x => x.id === state.activeNoteId);
+            return !!(state.user && n?.user_id && n.user_id !== state.user.id);
+        };
+        const abrirNota = openNote;
+        openNote = function (id) {
+            abrirNota(id);
+            const no = esAjeno(), ed = document.getElementById('note-editor-content');
+            ed.contentEditable = String(!no);
+            document.getElementById('note-title-input').readOnly = no;
+            ['subject-input', 'font-select', 'size-select', 'paper-select'].forEach(x => document.getElementById('note-' + x).disabled = no);
+            document.getElementById('view-notes')?.classList.toggle('ajeno', no);
+            document.getElementById('note-save-status').textContent = no ? 'Solo lectura' : '';
+        };
+        const guardarNota = scheduleNoteSave;
+        scheduleNoteSave = () => { if (!esAjeno()) guardarNota(); };
+        const salirAdmin = supabaseSignOut;
+        supabaseSignOut = async function () { document.documentElement.classList.remove('es-admin'); await salirAdmin(); };
         // ---------- CUENTA REGRESIVA ----------
         const INICIO_CLASES = new Date(2027, 2, 3, 0, 0, 0); // 3 de marzo de 2027
         function actualizarCuenta() {
