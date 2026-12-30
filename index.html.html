@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudySync — Tu Centro Colaborativo de Estudio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'Inter', 'system-ui', 'sans-serif'],
+                        serif: ['Georgia', 'Cambria', 'serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+                        hand: ['"Caveat"', 'cursive']
+                    },
+                    borderRadius: { xl:'14px', '2xl':'22px' },
+                    colors: { indigo:{300:'rgb(var(--a300) / <alpha-value>)',400:'rgb(var(--a400) / <alpha-value>)',500:'rgb(var(--a500) / <alpha-value>)',600:'rgb(var(--a600) / <alpha-value>)',700:'rgb(var(--a700) / <alpha-value>)'}, violet:{300:'rgb(var(--a300) / <alpha-value>)',400:'rgb(var(--a400) / <alpha-value>)',500:'rgb(var(--a500) / <alpha-value>)',600:'rgb(var(--a600) / <alpha-value>)',700:'rgb(var(--a700) / <alpha-value>)'},
+                        surface: {
+                            950: '#171b1d',
+                            900: '#1f2527',
+                            850: '#262d30',
+                            800: '#30383b',
+                            700: '#3f494d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --ios-ease: cubic-bezier(0.22, 1, 0.36, 1);
+            --ios-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(113,113,122,0.35); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(113,113,122,0.6); }
+
+        /* Animaciones fluidas */
+        button, a, .nav-btn, .tool-btn, select, input, textarea {
+            transition: transform 0.24s var(--ios-spring), background-color 0.22s var(--ios-ease),
+                        border-color 0.22s var(--ios-ease), box-shadow 0.24s var(--ios-ease),
+                        opacity 0.2s var(--ios-ease) !important;
+        }
+        button:active, .nav-btn:active, .tool-btn:active {
+            transform: scale(0.955) !important;
+        }
+        .fade-in { animation: iosFadeSlideUp 0.36s var(--ios-ease) both; }
+        @keyframes iosFadeSlideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        [id^="modal-"] > div {
+            animation: iosModalPop 0.34s var(--ios-spring) both;
+        }
+        @keyframes iosModalPop {
+            from { opacity: 0; transform: scale(0.92) translateY(16px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Estilos de papel para el editor de apuntes */
+        .paper-plain { background-image: none; }
+        .paper-lined {
+            background-image: linear-gradient(to bottom, transparent 27px, rgba(99, 102, 241, 0.16) 28px);
+            background-size: 100% 28px;
+            line-height: 28px !important;
+        }
+        .paper-grid {
+            background-image:
+                linear-gradient(to right, rgba(99, 102, 241, 0.12) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(99, 102, 241, 0.12) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .paper-dots {
+            background-image: radial-gradient(rgba(99, 102, 241, 0.28) 1.2px, transparent 1.2px);
+            background-size: 20px 20px;
+        }
+
+        /* Estilos del contenido editable */
+        #note-editor-content h1 { font-size: 1.55em; font-weight: 800; margin: 0.45em 0 0.25em; }
+        #note-editor-content h2 { font-size: 1.25em; font-weight: 700; margin: 0.4em 0 0.2em; }
+        #note-editor-content ul { list-style: disc; padding-left: 1.4em; margin: 0.3em 0; }
+        #note-editor-content ol { list-style: decimal; padding-left: 1.4em; margin: 0.3em 0; }
+        #note-editor-content img { max-width: 100%; border-radius: 12px; margin: 0.6em 0; display: block; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
+        #note-editor-content blockquote {
+            border-left: 3px solid #6366f1;
+            padding: 0.35em 0.9em;
+            margin: 0.5em 0;
+            background: rgba(99, 102, 241, 0.08);
+            border-radius: 0 8px 8px 0;
+            font-style: italic;
+        }
+        #note-editor-content pre {
+            background: #18181b;
+            color: #a5f3fc;
+            padding: 0.75em 1em;
+            border-radius: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            overflow-x: auto;
+            margin: 0.5em 0;
+        }
+        #note-editor-content:empty:before {
+            content: attr(data-placeholder);
+            color: #71717a;
+            pointer-events: none;
+        }
+
+        /* Canvas del pizarrón con capa de fondo IMBORRABLE */
+        #wb-canvas-wrap { position: relative; }
+        #wb-bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        #wb-canvas { position: relative; z-index: 1; touch-action: none; cursor: crosshair; background: transparent; }
+        .tool-btn.active {
+            background: rgba(99, 102, 241, 0.18);
+            color: #6366f1;
+            border-color: rgba(99, 102, 241, 0.5);
+        }
+        .dark .tool-btn.active { color: #a5b4fc; }
+    
+        /* ===== Diseño cálido y personalizable ===== */
+        :root { --a300:167 209 190; --a400:120 180 157; --a500:78 146 123; --a600:58 120 100; --a700:46 96 80; --bg:#eef3ee; --bgd:#171d1b; }
+        body { background: var(--foto, none) center/cover fixed, var(--bg) !important; }
+        html.dark body { background: var(--foto, none) center/cover fixed, var(--bgd) !important; }
+        main > header, #sidebar { backdrop-filter: blur(22px) saturate(1.5); }
+        #sidebar { transition: transform .5s cubic-bezier(.32,.72,0,1) !important; }
+        section .shadow-sm { box-shadow: 0 10px 30px -18px rgb(30 45 40 / .35); }
+        #cuenta { display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; justify-content:space-between; margin:12px 16px; padding:14px 22px; border-radius:24px; background:rgb(var(--a600)); color:#fff; }
+        #cuenta-texto { font-weight:700; }
+        #cuenta-num { display:flex; gap:16px; font-size:12px; }
+        #cuenta-num span { display:flex; flex-direction:column; align-items:center; min-width:40px; }
+        #cuenta-num b { font-size:28px; line-height:1.1; font-variant-numeric:tabular-nums; }
+        #cuenta-num b.tic { animation: tic .45s var(--ios-ease); }
+        @keyframes tic { from { transform:translateY(-8px); opacity:.2; } }
+        .fade-in { animation: entra .55s cubic-bezier(.32,.72,0,1) both; }
+        @keyframes entra { from { opacity:0; transform:translateX(28px); } }
+        [id^="modal-"] > div { animation: hoja .5s cubic-bezier(.32,.72,0,1) both; }
+        @keyframes hoja { from { opacity:0; transform:translateY(40px) scale(.96); } }
+        [id^="modal-"] { transition: opacity .22s; }
+        [id^="modal-"].closing { opacity:0; pointer-events:none; }
+        @media (max-width:640px) {
+            [id^="modal-"] { align-items:flex-end; padding:0; }
+            [id^="modal-"] > div { border-radius:28px 28px 0 0; max-height:90vh; overflow-y:auto; }
+            @keyframes hoja { from { transform:translateY(100%); } }
+        }
+        .op { height:44px; border-radius:14px; border:2px solid transparent; font-size:12px; font-weight:700; color:#1f2527; }
+        .op[aria-pressed="true"] { border-color:currentColor; outline:3px solid rgb(var(--a500)); }
+        @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } }
+        .persona { position:relative; width:36px; height:36px; border-radius:50%; border:2px solid #fff; color:#fff; font-weight:800; }
+        .persona::after { content:attr(data-nombre); position:absolute; top:42px; left:50%; transform:translateX(-50%); white-space:nowrap; padding:4px 10px; border-radius:10px; background:#1f2527; color:#fff; font-size:12px; opacity:0; pointer-events:none; z-index:15; }
+        .persona:hover::after, .persona:focus-visible::after, .persona.ver::after { opacity:1; }
+    
+        /* ===== Animaciones elegibles ===== */
+        .fade-in:not(.hidden) { animation: pantalla .6s cubic-bezier(.32,.72,0,1) both; }
+        @keyframes pantalla { from { opacity:0; transform:translateY(18px) scale(.97); filter:blur(8px); } }
+        .entrando .grid > *, .entrando #dashboard-upcoming-exams > * { animation: tarjeta .65s cubic-bezier(.34,1.3,.64,1) backwards; }
+        .entrando .grid > :nth-child(2) { animation-delay:.06s; } .entrando .grid > :nth-child(3) { animation-delay:.12s; }
+        .entrando .grid > :nth-child(4) { animation-delay:.18s; } .entrando .grid > :nth-child(n+5) { animation-delay:.24s; }
+        @keyframes tarjeta { from { opacity:0; transform:translateY(26px) scale(.94); } }
+        .entrando [id$="progress-bar"], .entrando #dashboard-subject-progress .h-full { animation: llenar .9s .2s cubic-bezier(.32,.72,0,1) backwards; transform-origin:left; }
+        @keyframes llenar { from { transform:scaleX(0); } }
+        @media (hover:hover) { button:not(:disabled):not(.persona):hover { transform:translateY(-2px); } }
+        .onda { position:fixed; width:16px; height:16px; margin:-8px; border-radius:50%; background:rgb(var(--a400) / .5); pointer-events:none; z-index:70; animation: onda .55s ease-out forwards; }
+        @keyframes onda { to { transform:scale(7); opacity:0; } }
+        #toast-container > * { animation: aviso .55s cubic-bezier(.34,1.56,.64,1) both; }
+        @keyframes aviso { from { opacity:0; transform:translateX(-110%); } }
+
+        html.no-pantallas .fade-in, html.no-tarjetas .entrando *, html.no-ventanas [id^="modal-"] > div,
+        html.no-numeros #cuenta-num b, html.no-avisos #toast-container > * { animation:none !important; }
+        html.no-ventanas [id^="modal-"] { transition:none; }
+        html.no-botones button, html.no-botones a { transition:none !important; transform:none !important; }
+        html.no-desenfoque * { backdrop-filter:none !important; }
+        html.no-desenfoque .fade-in { animation-name:entra; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-surface-950 dark:text-zinc-100 font-sans antialiased min-h-screen flex flex-col lg:flex-row transition-colors duration-200 selection:bg-indigo-500/30">
+
+    <!-- ==================== BARRA LATERAL ==================== -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white dark:bg-surface-900 border-r border-slate-200 dark:border-zinc-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+        <!-- Logo -->
+        <div class="p-5 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800/80">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <i data-lucide="graduation-cap" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-bold text-base tracking-tight text-slate-900 dark:text-white">StudySync</h1>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-400 text-slate-900">DEMO</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-zinc-400">Estudio colaborativo</p>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Perfil de Usuario -->
+        <div class="px-4 pt-4">
+            <button onclick="openAuthModal()" class="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-800 hover:border-indigo-500/50 transition-all flex items-center gap-2.5 text-left">
+                <div id="user-avatar" class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0">IN</div>
+                <div class="min-w-0 flex-1">
+                    <p id="user-display-name" class="text-xs font-semibold truncate">Invitado</p>
+                    <p id="user-sync-status" class="text-[10px] text-slate-500 dark:text-zinc-400 truncate flex items-center gap-1">
+                        <span id="conn-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400"></span> Conectando...
+                    </p>
+                </div>
+                <i data-lucide="log-in" class="w-3.5 h-3.5 text-slate-400"></i>
+            </button>
+        </div>
+
+        <!-- Navegación -->
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto mt-2">
+            <p class="px-3 pb-1 text-[10px] font-semibold text-slate-400 dark:text-zinc-500">Herramientas</p>
+            <button data-nav="dashboard" onclick="switchView('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                <span>Inicio</span>
+            </button>
+            <button data-nav="notes" onclick="switchView('notes')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                <span>Apuntes Propios</span>
+                <span id="nav-notes-count" class="ml-auto text-[11px] bg-slate-200 dark:bg-surface-800 px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button data-nav="whiteboard" onclick="switchView('whiteboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="presentation" class="w-4 h-4"></i>
+                <span>Pizarrón en Vivo</span>
+            </button>
+            <button data-nav="quizzes" onclick="switchView('quizzes')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                <span>Quizzes</span>
+            </button>
+            <button data-nav="exams" onclick="switchView('exams')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                <span>Fechas de Pruebas</span>
+                <span id="nav-exams-count" class="ml-auto text-[11px] bg-slate-200 dark:bg-surface-800 px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button data-nav="subjects" onclick="switchView('subjects')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                <span>Materias</span>
+            </button>
+
+            <div class="pt-4">
+                <div class="px-3 pb-1.5 flex items-center justify-between">
+                    <p class="text-[10px] font-semibold text-slate-400 dark:text-zinc-500">Mis Materias</p>
+                    <button onclick="openSubjectModal()" class="text-slate-400 hover:text-indigo-500" title="Nueva materia"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div id="sidebar-subjects-list" class="space-y-0.5"></div>
+            </div>
+        </nav>
+
+        <!-- Acciones Inferiores -->
+        <div class="p-3 border-t border-slate-200 dark:border-zinc-800/80 space-y-2">
+            <button onclick="openModal('modal-log')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500/15"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Update Log</button>
+            <p class="px-1 text-[10px] leading-snug text-slate-500 dark:text-zinc-400">Por favor, no compartir esta página. Está pensada únicamente para el uso entre nosotros.</p>
+            <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-800 transition-colors">
+                <span class="flex items-center gap-2">
+                    <i id="theme-icon" data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i>
+                    <span id="theme-label">Modo Claro</span>
+                </span>
+                <span class="text-[10px] text-slate-400">Cambiar</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Overlay móvil -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden lg:hidden"></div>
+
+    <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+    <main class="flex-1 min-w-0 lg:pl-64 flex flex-col min-h-screen">
+        <div id="cuenta" role="timer" aria-label="Cuenta regresiva para el inicio de clases">
+            <p id="cuenta-texto">Las clases empiezan el 3 de marzo de 2027</p>
+            <div id="cuenta-num">
+                <span><b id="c-d">0</b>días</span><span><b id="c-h">00</b>horas</span><span><b id="c-m">00</b>min</span><span><b id="c-s">00</b>seg</span>
+            </div>
+        </div>
+        <!-- Header Superior -->
+        <header class="sticky top-0 z-20 bg-white/80 dark:bg-surface-950/80 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800/80 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-surface-900 border border-slate-200 dark:border-zinc-800">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div class="min-w-0">
+                    <h2 id="page-title" class="text-lg font-bold truncate">Inicio</h2>
+                    <p id="page-subtitle" class="text-xs text-slate-500 dark:text-zinc-400 truncate">Resumen general de tu estudio</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openModal('modal-look')" class="p-2 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300" title="Personalizar" aria-label="Personalizar"><i data-lucide="palette" class="w-4 h-4"></i></button>
+                <button onclick="toggleCalculator()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700/80 text-xs font-medium transition-all" title="Calculadora científica">
+                    <i data-lucide="calculator" class="w-4 h-4 text-indigo-500"></i>
+                    <span class="hidden sm:inline">Calculadora</span>
+                </button>
+                <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700/80 transition-all" title="Cambiar tema">
+                    <i id="header-theme-icon" data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+                </button>
+                <button onclick="createNewNote()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Nuevo Apunte</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Contenedor de Vistas -->
+        <div class="flex-1 p-4 sm:p-6 max-w-[1400px] w-full mx-auto">
+
+            <!-- ========== VISTA 1: DASHBOARD ========== -->
+            <section id="view-dashboard" class="space-y-6 fade-in">
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="p-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Próxima Prueba</span>
+                            <div class="w-8 h-8 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center"><i data-lucide="alarm-clock" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-next-exam-days" class="text-2xl font-bold">--</p>
+                        <p id="kpi-next-exam-name" class="text-xs text-slate-500 dark:text-zinc-400 mt-1 truncate">Sin pruebas próximas</p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Apuntes Guardados</span>
+                            <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center"><i data-lucide="notebook-pen" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-total-notes" class="text-2xl font-bold">0</p>
+                        <p id="kpi-total-subjects" class="text-xs text-slate-500 dark:text-zinc-400 mt-1">En 0 materias</p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Quizzes Completados</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center"><i data-lucide="trophy" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-quizzes-done" class="text-2xl font-bold">0</p>
+                        <p id="kpi-quizzes-avg" class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Promedio: --</p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Progreso de Pruebas</span>
+                            <div class="w-8 h-8 rounded-lg bg-violet-500/15 text-violet-500 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-progress-pct" class="text-2xl font-bold">0%</p>
+                        <div class="w-full h-1.5 bg-slate-200 dark:bg-surface-800 rounded-full mt-2 overflow-hidden">
+                            <div id="kpi-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accesos rápidos, próximas pruebas y progreso por materia -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <div class="xl:col-span-2 space-y-6">
+                        <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 p-5 shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold">Próximas Pruebas</h3>
+                                    <p class="text-xs text-slate-500 dark:text-zinc-400">Cuenta regresiva ordenada por fecha</p>
+                                </div>
+                                <button onclick="openExamModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20">+ Agregar</button>
+                            </div>
+                            <div id="dashboard-upcoming-exams" class="space-y-3"></div>
+                        </div>
+
+                        <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 p-5 shadow-sm">
+                            <h3 class="text-base font-bold mb-1">Progreso por Materia</h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400 mb-4">Cantidad de apuntes cargados en cada materia</p>
+                            <div id="dashboard-subject-progress" class="space-y-3"></div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 p-5 shadow-sm flex flex-col justify-between gap-5">
+                        <div>
+                            <h3 class="text-base font-bold mb-1">Desafío rápido</h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400 mb-4">Probá tus conocimientos con un quiz aleatorio de las materias.</p>
+                            <div class="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                                <p class="text-sm font-bold mb-1">Quiz Mixto del Día</p>
+                                <p class="text-xs text-slate-500 dark:text-zinc-400 mb-3">Mezcla las preguntas que vayas creando.</p>
+                                <button onclick="startQuiz('all')" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors">Jugar ahora</button>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-400 mb-2">Últimos apuntes</h4>
+                            <div id="dashboard-recent-notes" class="space-y-2"></div>
+                        </div>
+                        <button onclick="switchView('whiteboard')" class="w-full py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="presentation" class="w-4 h-4"></i> Abrir pizarrón compartido
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== VISTA 2: APUNTES PROPIOS PERSONALIZABLES ========== -->
+            <section id="view-notes" class="hidden fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[75vh]">
+                    <!-- Lista de apuntes -->
+                    <div class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3">
+                        <div class="p-3 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 space-y-2.5">
+                            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-surface-850">
+                                <button id="notes-tab-mine" type="button" onclick="setNotesTab('mine')" class="py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-surface-800 shadow-sm text-indigo-600 dark:text-indigo-300">Mis apuntes</button>
+                                <button id="notes-tab-public" type="button" onclick="setNotesTab('public')" class="py-1.5 rounded-lg text-[11px] font-semibold text-slate-500">Comunidad</button>
+                            </div>
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input id="notes-search" oninput="renderNotesList()" placeholder="Buscar apuntes..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <select id="notes-filter-subject" onchange="renderNotesList()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-indigo-500"></select>
+                            <button onclick="createNewNote()" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+                                <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Crear nuevo apunte
+                            </button>
+                        </div>
+                        <div id="notes-list" class="space-y-2 overflow-y-auto max-h-[60vh] pr-1"></div>
+                    </div>
+
+                    <!-- Editor Personalizable -->
+                    <div class="lg:col-span-8 xl:col-span-9 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 flex flex-col overflow-hidden shadow-sm">
+                        <div class="p-4 border-b border-slate-200 dark:border-zinc-800 flex flex-wrap items-center gap-2.5 justify-between">
+                            <div class="flex-1 min-w-[200px]">
+                                <input id="note-title-input" oninput="scheduleNoteSave()" placeholder="Título del apunte..." class="w-full bg-transparent text-lg font-bold focus:outline-none">
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="note-subject-input" onchange="scheduleNoteSave()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs"></select>
+                                <span id="note-save-status" class="text-[11px] text-emerald-500 font-medium flex items-center gap-1">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Guardado
+                                </span>
+                                <button id="btn-publish-note" type="button" onclick="togglePublishActiveNote()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-surface-850 hover:bg-indigo-500/15 border border-slate-200 dark:border-zinc-700 text-[11px] font-semibold flex items-center gap-1" title="Publicar para que todos lo vean">
+                                    <i data-lucide="globe" class="w-3.5 h-3.5"></i> <span id="lbl-publish-note">Privado</span>
+                                </button>
+                                <button onclick="togglePinActiveNote()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800 text-slate-400" title="Fijar apunte">
+                                    <i data-lucide="pin" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteActiveNote()" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-500" title="Eliminar apunte">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Toolbar de personalización -->
+                        <div class="px-3 py-2 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-surface-850/60 flex flex-wrap items-center gap-1.5">
+                            <button type="button" onmousedown="event.preventDefault(); noteUndo()" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Deshacer (Undo)"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" onmousedown="event.preventDefault(); noteRedo()" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Rehacer (Redo)"><i data-lucide="redo-2" class="w-3.5 h-3.5"></i></button>
+
+                            <span class="w-px h-5 bg-slate-300 dark:bg-zinc-700 mx-1"></span>
+
+                            <select id="note-font-select" onchange="applyNoteStyle()" class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-[11px]" title="Tipo de letra">
+                                <option value="font-sans">Sans (Inter)</option>
+                                <option value="font-serif">Serif</option>
+                                <option value="font-mono">Monospace</option>
+                                <option value="font-hand">Manuscrita</option>
+                            </select>
+                            <select id="note-size-select" onchange="applyNoteStyle()" class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-[11px]" title="Tamaño">
+                                <option value="14px">S</option>
+                                <option value="16px" selected>M</option>
+                                <option value="19px">L</option>
+                                <option value="22px">XL</option>
+                            </select>
+                            <select id="note-paper-select" onchange="applyNoteStyle()" class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-[11px]" title="Fondo de hoja">
+                                <option value="paper-plain">Hoja lisa</option>
+                                <option value="paper-lined">Rayada</option>
+                                <option value="paper-grid">Cuadriculada</option>
+                                <option value="paper-dots">Punteada</option>
+                            </select>
+
+                            <span class="w-px h-5 bg-slate-300 dark:bg-zinc-700 mx-1"></span>
+
+                            <button onmousedown="event.preventDefault(); execFmt('bold')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700 text-xs font-bold" title="Negrita"><b>B</b></button>
+                            <button onmousedown="event.preventDefault(); execFmt('italic')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700 text-xs italic" title="Cursiva"><i>I</i></button>
+                            <button onmousedown="event.preventDefault(); execFmt('underline')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700 text-xs underline" title="Subrayado"><u>U</u></button>
+                            <button onmousedown="event.preventDefault(); execFmt('formatBlock', 'H1')" class="px-1.5 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700 text-[11px] font-bold" title="Título 1">H1</button>
+                            <button onmousedown="event.preventDefault(); execFmt('formatBlock', 'H2')" class="px-1.5 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700 text-[11px] font-bold" title="Título 2">H2</button>
+                            <button onmousedown="event.preventDefault(); execFmt('insertUnorderedList')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Lista"><i data-lucide="list" class="w-3.5 h-3.5"></i></button>
+                            <button onmousedown="event.preventDefault(); execFmt('insertOrderedList')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Lista numerada"><i data-lucide="list-ordered" class="w-3.5 h-3.5"></i></button>
+                            <button onmousedown="event.preventDefault(); execFmt('formatBlock', 'BLOCKQUOTE')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Cita"><i data-lucide="quote" class="w-3.5 h-3.5"></i></button>
+                            <button onmousedown="event.preventDefault(); execFmt('formatBlock', 'PRE')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Bloque de código"><i data-lucide="code" class="w-3.5 h-3.5"></i></button>
+
+                            <span class="w-px h-5 bg-slate-300 dark:bg-zinc-700 mx-1"></span>
+
+                            <label class="flex items-center gap-1 text-[11px] cursor-pointer px-1.5 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Color de texto">
+                                <span class="font-bold">A</span>
+                                <input type="color" value="#6366f1" onchange="execFmt('foreColor', this.value)" class="w-4 h-4 rounded cursor-pointer bg-transparent border-0">
+                            </label>
+                            <label class="flex items-center gap-1 text-[11px] cursor-pointer px-1.5 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700" title="Resaltador">
+                                <i data-lucide="highlighter" class="w-3.5 h-3.5 text-amber-400"></i>
+                                <input type="color" value="#fef08a" onchange="execFmt('hiliteColor', this.value)" class="w-4 h-4 rounded cursor-pointer bg-transparent border-0">
+                            </label>
+
+                            <select onchange="if(this.value){execFmt('insertText', this.value); this.value='';}" class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-[11px]" title="Insertar símbolo matemático">
+                                <option value="">∑ Símbolos</option>
+                                <option>∫ </option><option>∑ </option><option>√ </option><option>π </option>
+                                <option>Δ </option><option>≠ </option><option>≤ </option><option>≥ </option>
+                                <option>∞ </option><option>θ </option><option>α </option><option>β </option>
+                                <option>→ </option>
+                            </select>
+
+                            <button type="button" onmousedown="event.preventDefault(); triggerNoteImageUpload()" class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-[11px] font-medium flex items-center gap-1 hover:bg-indigo-500/10" title="Agregar imagen al apunte">
+                                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-indigo-500"></i> Imagen
+                            </button>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-6">
+                            <div id="note-editor-content" contenteditable="true" oninput="scheduleNoteSave()" data-placeholder="Tocá «Crear nuevo apunte» para empezar. Podés cambiar la fuente, el estilo de hoja (lisa, rayada, cuadriculada, punteada), agregar imágenes y símbolos matemáticos." class="min-h-[420px] p-5 rounded-xl outline-none transition-all font-sans paper-plain"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== VISTA 3: PIZARRÓN INTERACTIVO EN VIVO ========== -->
+            <section id="view-whiteboard" class="hidden space-y-4 fade-in">
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                    <form onsubmit="event.preventDefault(); joinWhiteboardRoom();" class="flex flex-wrap items-center gap-2">
+                        <label for="wb-room-input" class="w-full text-xs font-medium text-slate-500 dark:text-zinc-400">Código de la sala</label>
+                        <input id="wb-room-input" maxlength="20" placeholder="Ej: SALA-1234" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-40 px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-300 dark:border-zinc-600 text-sm font-mono font-semibold uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">Unirse</button>
+                        <button type="button" onclick="createRoom()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-sm font-semibold">Crear sala</button>
+                        <button type="button" onclick="copyRoomCode()" class="p-2 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700" title="Copiar código" aria-label="Copiar código">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                            <span id="wb-live-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                            <span id="wb-room-status" role="status">Todavía no estás en una sala</span>
+                            <div id="wb-personas" class="flex gap-1 ml-2"></div>
+                        </div>
+                        <button onclick="toggleCalculator()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold hover:bg-emerald-500/25">
+                            <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Calculadora
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Herramientas del pizarrón -->
+                <div class="p-3 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-1.5 shadow-sm">
+                    <button onclick="setWbTool('select')" data-tool="select" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Mover textos e imágenes"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('pan')" data-tool="pan" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Mover pizarra (Zoom/Pan)"><i data-lucide="hand" class="w-4 h-4"></i></button>
+                    <span class="w-px h-6 bg-slate-200 dark:bg-zinc-700 mx-0.5"></span>
+                    <button onclick="setWbTool('pen')" data-tool="pen" class="tool-btn active p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Lápiz"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('highlighter')" data-tool="highlighter" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Resaltador"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('eraser')" data-tool="eraser" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Borrador (no borra el fondo)"><i data-lucide="eraser" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('line')" data-tool="line" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Recta"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('arrow')" data-tool="arrow" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Flecha"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('rect')" data-tool="rect" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Rectángulo"><i data-lucide="square" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('circle')" data-tool="circle" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Círculo"><i data-lucide="circle" class="w-4 h-4"></i></button>
+                    <button onclick="setWbTool('text')" data-tool="text" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Texto"><i data-lucide="type" class="w-4 h-4"></i></button>
+                    <button type="button" onclick="triggerWbImageUpload()" class="tool-btn p-2 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-surface-800" title="Insertar imagen"><i data-lucide="image-plus" class="w-4 h-4 text-indigo-500"></i></button>
+
+                    <span class="w-px h-6 bg-slate-200 dark:bg-zinc-700 mx-1"></span>
+
+                    <input id="wb-color" type="color" value="#6366f1" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0" title="Color">
+                    <div class="flex items-center gap-1.5 px-2">
+                        <span class="text-[11px] text-slate-500">Grosor</span>
+                        <input id="wb-size" type="range" min="2" max="20" value="3" class="w-20 accent-indigo-600">
+                    </div>
+
+                    <span class="w-px h-6 bg-slate-200 dark:bg-zinc-700 mx-1"></span>
+
+                    <select id="wb-bg-select" onchange="setWbBackground(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs">
+                        <option value="plain">Fondo liso</option>
+                        <option value="grid" selected>Cuadriculado</option>
+                        <option value="cartesian">Ejes Cartesianos (X/Y)</option>
+                    </select>
+
+                    <select onchange="if(this.value){placeMathStamp(this.value); this.value='';}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs" title="Estampar símbolo">
+                        <option value="">∑ Estampar</option>
+                        <option>∫</option>
+                        <option>∑</option>
+                        <option>Δ</option>
+                        <option>π</option>
+                        <option>x=(-b±√(b²-4ac))/2a</option>
+                    </select>
+
+                    <div class="ml-auto flex flex-wrap items-center gap-1">
+                        <button onclick="wbZoomBy(0.85)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800" title="Alejar"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
+                        <button onclick="wbResetView()" id="wb-zoom-label" class="px-2 py-1 rounded-lg text-[11px] font-mono font-semibold hover:bg-slate-100 dark:hover:bg-surface-800" title="Restablecer vista">100%</button>
+                        <button onclick="wbZoomBy(1.18)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800" title="Acercar"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
+                        <span class="w-px h-5 bg-slate-200 dark:bg-zinc-700 mx-0.5"></span>
+                        <button id="btn-wb-undo" onclick="wbUndo()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-surface-800 disabled:opacity-40" title="Deshacer (Undo)"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+                        <button id="btn-wb-redo" onclick="wbRedo()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-surface-800 disabled:opacity-40" title="Rehacer (Redo)"><i data-lucide="redo-2" class="w-4 h-4"></i></button>
+                        <button onclick="wbClear()" class="p-2 rounded-xl hover:bg-rose-500/15 text-rose-500" title="Limpiar pizarrón"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        <button onclick="wbExportPNG()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-xs font-medium flex items-center gap-1">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> PNG
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Canvas con capa de fondo IMBORRABLE -->
+                <div id="wb-canvas-wrap" class="relative rounded-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-[#111116] shadow-inner" style="height: 540px;">
+                    <canvas id="wb-bg-canvas" class="block"></canvas>
+                    <canvas id="wb-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </section>
+
+            <!-- ========== VISTA 4: QUIZZES ========== -->
+            <section id="view-quizzes" class="hidden space-y-6 fade-in">
+                <div id="quiz-lobby" class="space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-lg font-bold">Elegí un tema para practicar</h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400">Quizzes aleatorios listos para jugar + tus propias preguntas.</p>
+                        </div>
+                        <button onclick="openQuizBuilderModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Crear pregunta propia
+                        </button>
+                    </div>
+                    <div id="quiz-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                </div>
+
+                <div id="quiz-player" class="hidden max-w-2xl mx-auto p-6 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 shadow-lg space-y-5">
+                    <div class="flex items-center justify-between">
+                        <span id="qp-subject-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"></span>
+                        <button onclick="exitQuiz()" class="text-xs text-slate-400 hover:text-rose-500">Salir</button>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-500 mb-1.5">
+                            <span id="qp-progress-text">Pregunta 1 de 5</span>
+                            <span id="qp-score-text">Puntos: 0</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-surface-800 rounded-full overflow-hidden">
+                            <div id="qp-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <h4 id="qp-question" class="text-lg font-bold leading-snug"></h4>
+                    <div id="qp-options" class="space-y-2.5"></div>
+                    <div id="qp-feedback" class="hidden p-3.5 rounded-xl text-xs leading-relaxed"></div>
+                    <div class="flex justify-end">
+                        <button id="qp-next-btn" onclick="nextQuizQuestion()" class="hidden px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">Siguiente →</button>
+                    </div>
+                </div>
+
+                <div id="quiz-summary" class="hidden max-w-md mx-auto p-8 text-center rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 shadow-lg space-y-4">
+                    <div class="text-5xl">🎉</div>
+                    <h3 class="text-2xl font-bold">¡Quiz terminado!</h3>
+                    <p id="qs-score-big" class="text-4xl font-extrabold text-indigo-600 dark:text-indigo-400"></p>
+                    <p id="qs-message" class="text-sm text-slate-500 dark:text-zinc-400"></p>
+                    <div class="flex justify-center gap-2 pt-2">
+                        <button onclick="exitQuiz()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 text-sm font-medium">Volver a Quizzes</button>
+                        <button onclick="replayLastQuiz()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">Reintentar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== VISTA 5: FECHAS DE PRUEBAS ========== -->
+            <section id="view-exams" class="hidden space-y-5 fade-in">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-1.5 bg-white dark:bg-surface-900 p-1 rounded-xl border border-slate-200 dark:border-zinc-800">
+                        <button onclick="setExamFilter('upcoming')" id="exam-tab-upcoming" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Pendientes</button>
+                        <button onclick="setExamFilter('completed')" id="exam-tab-completed" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-500">Rendidas</button>
+                        <button onclick="setExamFilter('all')" id="exam-tab-all" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-500">Todas</button>
+                    </div>
+                    <button onclick="openExamModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Nueva Prueba
+                    </button>
+                </div>
+                <div id="exams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            </section>
+
+            <!-- ========== VISTA 6: MATERIAS ========== -->
+            <section id="view-subjects" class="hidden space-y-5 fade-in">
+                <div class="flex items-center justify-between">
+                    <p class="text-sm text-slate-500 dark:text-zinc-400">Personalizá tus materias con emojis y colores.</p>
+                    <button onclick="openSubjectModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Nueva Materia
+                    </button>
+                </div>
+                <div id="subjects-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ==================== CALCULADORA CIENTÍFICA FLOTANTE ==================== -->
+    <div id="calc-widget" class="hidden fixed bottom-5 right-5 z-50 w-72 rounded-2xl bg-white/95 dark:bg-surface-900/95 backdrop-blur-xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden select-none">
+        <div id="calc-header" class="px-3.5 py-2.5 bg-slate-100 dark:bg-surface-850 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between cursor-move">
+            <span class="text-xs font-bold flex items-center gap-1.5"><i data-lucide="calculator" class="w-3.5 h-3.5 text-indigo-500"></i> Calculadora Científica</span>
+            <button onclick="toggleCalculator()" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-surface-700"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+        <div class="p-3 space-y-2.5">
+            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-surface-950 border border-slate-200 dark:border-zinc-800 text-right">
+                <p id="calc-history" class="text-[10px] text-slate-400 h-3.5 truncate"></p>
+                <input id="calc-display" type="text" value="0" readonly class="w-full bg-transparent text-right text-xl font-mono font-bold focus:outline-none">
+            </div>
+            <div class="grid grid-cols-5 gap-1.5 text-xs font-semibold">
+                <button onclick="calcInput('sin(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">sin</button>
+                <button onclick="calcInput('cos(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">cos</button>
+                <button onclick="calcInput('tan(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">tan</button>
+                <button onclick="calcInput('log(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">log</button>
+                <button onclick="calcInput('ln(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">ln</button>
+                <button onclick="calcInput('√(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">√</button>
+                <button onclick="calcInput('^2')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">x²</button>
+                <button onclick="calcInput('^')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">xʸ</button>
+                <button onclick="calcInput('(')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">(</button>
+                <button onclick="calcInput(')')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">)</button>
+                <button onclick="calcInput('π')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">π</button>
+                <button onclick="calcInput('7')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">7</button>
+                <button onclick="calcInput('8')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">8</button>
+                <button onclick="calcInput('9')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">9</button>
+                <button onclick="calcInput('/')" class="py-2 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">÷</button>
+                <button onclick="calcInput('e')" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">e</button>
+                <button onclick="calcInput('4')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">4</button>
+                <button onclick="calcInput('5')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">5</button>
+                <button onclick="calcInput('6')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">6</button>
+                <button onclick="calcInput('*')" class="py-2 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">×</button>
+                <button onclick="calcClear()" class="py-2 rounded-lg bg-rose-500/15 text-rose-500">C</button>
+                <button onclick="calcInput('1')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">1</button>
+                <button onclick="calcInput('2')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">2</button>
+                <button onclick="calcInput('3')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">3</button>
+                <button onclick="calcInput('-')" class="py-2 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">−</button>
+                <button onclick="calcBackspace()" class="py-2 rounded-lg bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700">⌫</button>
+                <button onclick="calcInput('0')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">0</button>
+                <button onclick="calcInput('.')" class="py-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-700">.</button>
+                <button onclick="calcEval()" class="py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">=</button>
+                <button onclick="calcInput('+')" class="py-2 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">+</button>
+            </div>
+            <button onclick="pasteCalcToWhiteboard()" class="w-full py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 text-[11px] font-semibold transition-colors">
+                Pegar resultado en el pizarrón
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CUENTA ==================== -->
+    <div id="modal-auth" role="dialog" aria-modal="true" aria-labelledby="auth-title" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl fade-in">
+            <div class="px-5 pt-5 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 id="auth-title" class="text-lg font-bold">Ingresá con tu cuenta</h3>
+                    <p id="auth-subtitle" class="text-xs text-slate-500 dark:text-zinc-400 mt-1 break-words">Así tenés tus materias y apuntes en cualquier dispositivo.</p>
+                </div>
+                <button onclick="closeModal('modal-auth')" aria-label="Cerrar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="auth-guest" class="space-y-4">
+                    <form onsubmit="submitAuth(event)" novalidate class="space-y-3">
+                        <div>
+                            <label for="auth-email" class="block text-xs font-medium mb-1">Email</label>
+                            <input id="auth-email" type="email" autocomplete="email" placeholder="tu@mail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label for="auth-password" class="block text-xs font-medium mb-1">Contraseña</label>
+                            <input id="auth-password" type="password" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <p id="auth-password-hint" class="hidden text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Elegí una de 6 caracteres o más.</p>
+                        </div>
+                        <p id="auth-error" role="alert" class="hidden text-xs text-rose-600 dark:text-rose-300 bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20"></p>
+                        <button id="auth-submit" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-semibold">Entrar</button>
+                    </form>
+                    <div class="pt-4 border-t border-slate-200 dark:border-zinc-800 text-center space-y-2">
+                        <p id="auth-switch-text" class="text-xs text-slate-500 dark:text-zinc-400">¿Todavía no tenés usuario?</p>
+                        <button id="auth-switch" type="button" onclick="setAuthMode(authMode === 'login' ? 'signup' : 'login')" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-sm font-semibold">Crear cuenta nueva</button>
+                    </div>
+                </div>
+                <button id="btn-sb-logout" type="button" onclick="supabaseSignOut()" class="hidden w-full py-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 text-sm font-semibold">Cerrar sesión</button>
+                <div class="pt-4 border-t border-slate-200 dark:border-zinc-800">
+                    <div class="flex items-center gap-3">
+                        <div id="foto-previa" class="w-16 h-16 rounded-full bg-indigo-600 shrink-0"></div>
+                        <label class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Cambiar foto de perfil<input type="file" accept="image/*" class="hidden" onchange="subirImagen(this,'foto')"></label>
+                        <button type="button" onclick="quitarImagen('foto')" class="text-xs font-bold">Quitar</button>
+                    </div>
+                    <div class="pt-3 space-y-3">
+                        <div class="flex items-end gap-2">
+                            <div class="flex-1 min-w-0">
+                                <label for="local-name-input" class="block text-xs font-medium mb-1">Tu nombre</label>
+                                <input id="local-name-input" placeholder="Ej: Valentino" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="local-color-input" class="block text-xs font-medium mb-1">Color</label>
+                                <input id="local-color-input" type="color" value="#6366f1" class="w-12 h-10 rounded cursor-pointer border-0 bg-transparent">
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveLocalProfile()" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-surface-850 hover:bg-slate-200 dark:hover:bg-surface-800 border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Guardar nombre y color</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: NUEVA / EDITAR PRUEBA ==================== -->
+    <div id="modal-exam" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+                <h3 id="modal-exam-title" class="text-lg font-bold">Nueva Prueba</h3>
+                <button onclick="closeModal('modal-exam')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveExam(event)" class="p-5 space-y-4">
+                <input type="hidden" id="exam-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Materia *</label>
+                        <select id="exam-subject" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Fecha *</label>
+                        <input id="exam-date" type="date" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Título / Temas *</label>
+                        <input id="exam-title" required placeholder="Ej: Parcial Leyes de Newton" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Nota (opcional)</label>
+                        <input id="exam-grade" placeholder="Ej: 9" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Notas</label>
+                    <textarea id="exam-notes" rows="2" placeholder="Llevar calculadora, regla..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm resize-none"></textarea>
+                </div>
+                <label class="flex items-center gap-2 text-xs"><input id="exam-done" type="checkbox" class="rounded"> Marcar como rendida</label>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-exam')" class="px-4 py-2 rounded-xl text-sm text-slate-500">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: NUEVA / EDITAR MATERIA ==================== -->
+    <div id="modal-subject" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md shadow-2xl fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+                <h3 id="modal-subject-title" class="text-lg font-bold">Nueva Materia</h3>
+                <button onclick="closeModal('modal-subject')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveSubject(event)" class="p-5 space-y-4">
+                <input type="hidden" id="subject-id">
+                <div>
+                    <label class="block text-xs font-medium mb-1">Nombre *</label>
+                    <input id="subject-name" required placeholder="Ej: Química" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Emoji</label>
+                        <input id="subject-emoji" value="📚" maxlength="4" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm text-center">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Color</label>
+                        <input id="subject-color" type="color" value="#6366f1" class="w-full h-10 rounded-xl cursor-pointer border-0">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-subject')" class="px-4 py-2 rounded-xl text-sm text-slate-500">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CREAR PREGUNTA DE QUIZ ==================== -->
+    <div id="modal-quiz-builder" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+                <h3 class="text-lg font-bold">Crear pregunta propia</h3>
+                <button onclick="closeModal('modal-quiz-builder')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveCustomQuestion(event)" class="p-5 space-y-3">
+                <div>
+                    <label class="block text-xs font-medium mb-1">Materia *</label>
+                    <select id="qb-subject" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Pregunta *</label>
+                    <input id="qb-question" required placeholder="Ej: ¿Cuánto es la derivada de x²?" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="qb-opt-0" required placeholder="Opción A" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs">
+                    <input id="qb-opt-1" required placeholder="Opción B" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs">
+                    <input id="qb-opt-2" required placeholder="Opción C" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs">
+                    <input id="qb-opt-3" required placeholder="Opción D" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Respuesta correcta</label>
+                    <select id="qb-answer" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 text-sm">
+                        <option value="0">Opción A</option><option value="1">Opción B</option><option value="2">Opción C</option><option value="3">Opción D</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeModal('modal-quiz-builder')" class="px-4 py-2 rounded-xl text-sm text-slate-500">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Guardar pregunta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+        <div id="modal-look" role="dialog" aria-modal="true" aria-label="Personalizar" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 rounded-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center"><h3 class="text-lg font-bold">Hacelo tuyo</h3><button onclick="closeModal('modal-look')" class="px-3 py-1 text-sm font-bold">Listo</button></div>
+            <p class="text-sm font-bold">Foto de perfil</p>
+            <div class="flex gap-2 text-xs font-bold">
+                <label class="px-3 py-2 rounded-xl bg-indigo-600 text-white cursor-pointer">Elegir foto<input type="file" accept="image/*" class="hidden" onchange="subirImagen(this,'foto')"></label>
+                <button onclick="quitarImagen('foto')" class="px-3 py-2">Quitar foto</button>
+            </div>
+            <p class="text-sm font-bold">Color</p><div id="op-color" class="grid grid-cols-5 gap-2"></div>
+            <p class="text-sm font-bold">Fondo</p><div id="op-fondo" class="grid grid-cols-3 gap-2"></div>
+            <p class="text-sm font-bold">Animaciones</p>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">Apagá las que quieras para que tu dispositivo consuma menos.</p>
+            <div id="op-anim" class="space-y-1"></div>
+            <div class="flex gap-2 text-xs font-bold"><button onclick="todasAnim(true)" class="px-3 py-2 rounded-xl bg-indigo-500/15">Activar todas</button><button onclick="todasAnim(false)" class="px-3 py-2 rounded-xl bg-indigo-500/15">Modo ahorro</button></div>
+            <div class="flex gap-2 text-xs font-bold">
+                <label class="px-3 py-2 rounded-xl bg-indigo-500/15 cursor-pointer">Usar mi imagen de fondo<input type="file" accept="image/*" class="hidden" onchange="subirImagen(this,'fondo')"></label>
+                <button onclick="quitarImagen('fondo')" class="px-3 py-2">Quitar imagen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-log" role="dialog" aria-modal="true" aria-label="Update Log" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="bg-white dark:bg-surface-900 rounded-2xl w-full max-w-sm max-h-[85vh] overflow-y-auto p-5 space-y-3 shadow-2xl">
+            <div class="flex justify-between items-center"><h3 class="text-lg font-bold">Update Log</h3><button onclick="closeModal('modal-log')" class="px-3 py-1 text-sm font-bold">Cerrar</button></div>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">30 de diciembre de 2026</p>
+            <ul class="space-y-2 text-sm">
+                <li><b>Diseño nuevo.</b> Más cálido y suave, con letra y bordes redondeados.</li>
+                <li><b>A tu gusto.</b> 5 colores, 6 fondos o tu propia imagen de fondo, desde el botón de la paleta.</li>
+                <li><b>Foto de perfil.</b> Cambiala tocando tu perfil. También podés poner tu nombre.</li>
+                <li><b>Pizarrón en grupo.</b> Se ven las fotos de quienes están. Pasá el cursor o tocá una para ver el nombre.</li>
+                <li><b>Cuenta regresiva.</b> Cuánto falta para el inicio de clases, el 3 de marzo de 2027.</li>
+                <li><b>Animaciones fluidas.</b> Pantallas, tarjetas, ventanas y botones se mueven con más suavidad. Elegís cuáles usar desde el botón de la paleta.</li>
+                <li><b>Empezamos de cero.</b> Sin apuntes, materias, pruebas ni preguntas de ejemplo.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div id="toast-container" class="fixed bottom-4 left-4 z-[60] flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+    <!-- ==================== SCRIPT PRINCIPAL ==================== -->
+    <script>
+        function offsetDate(days) {
+            const d = new Date(); d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        const DEFAULT_DATA = { subjects: [], notes: [], exams: [], quizzes: [] };
+
+        const LS_DATA_KEY = 'studysync_pro_data_v2';
+        const LS_PROFILE_KEY = 'studysync_pro_profile_v2';
+        const LS_THEME_KEY = 'studysync_pro_theme_v2';
+        const LS_STATS_KEY = 'studysync_pro_stats_v2';
+
+        let state = {
+            subjects: [], notes: [], exams: [], quizzes: [],
+            activeNoteId: null,
+            examFilter: 'upcoming',
+            profile: { name: 'Invitado', color: '#6366f1' },
+            stats: { quizzesDone: 0, totalPct: 0 },
+            supabaseClient: null,
+            isConnected: false,
+            wbChannel: null,
+            user: null
+        };
+
+        function genId(p) { return `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`; }
+        function esc(s = '') { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+        function getSubject(id) { return state.subjects.find(s => s.id === id) || { name: 'General', color: '#6366f1', emoji: '📚' }; }
+        function daysUntil(dateStr) {
+            const t = new Date(); t.setHours(0, 0, 0, 0);
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return Math.round((new Date(y, m - 1, d) - t) / 86400000);
+        }
+        function formatDateES(d) {
+            const [y, m, day] = d.split('-').map(Number);
+            return new Date(y, m - 1, day).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+        }
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const cls = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-indigo-600 text-white' : 'bg-emerald-600 text-white';
+            el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold fade-in ${cls}`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+        }
+
+        // ---------- TEMA ----------
+        function applyTheme(dark) {
+            document.documentElement.classList.toggle('dark', dark);
+            localStorage.setItem(LS_THEME_KEY, dark ? 'dark' : 'light');
+            const iconName = dark ? 'sun' : 'moon';
+            document.getElementById('theme-icon').setAttribute('data-lucide', iconName);
+            document.getElementById('header-theme-icon').setAttribute('data-lucide', iconName);
+            document.getElementById('theme-label').textContent = dark ? 'Modo Claro' : 'Modo Oscuro';
+            lucide.createIcons();
+            if (wbCtx) wbRedraw();
+        }
+        function toggleTheme() { applyTheme(!document.documentElement.classList.contains('dark')); }
+
+        // ---------- NAVEGACIÓN & MODALES ----------
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+        }
+        function openModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeModal(id) {
+            const m = document.getElementById(id);
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function switchView(view) {
+            ['dashboard', 'notes', 'whiteboard', 'quizzes', 'exams', 'subjects'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+            });
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.nav === view;
+                btn.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${active ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-surface-800'}`;
+            });
+            const titles = {
+                dashboard: ['Inicio', 'Resumen general de tu estudio'],
+                notes: ['Apuntes Propios', 'Editor personalizable con hojas, imágenes y comunidad'],
+                whiteboard: ['Pizarrón en Vivo', 'Estudiá en grupo con código de sala'],
+                quizzes: ['Quizzes de Temas', 'Practicá con preguntas aleatorias o propias'],
+                exams: ['Fechas de Pruebas', 'Organizá tus próximas evaluaciones'],
+                subjects: ['Materias', 'Personalizá emojis y colores']
+            };
+            document.getElementById('page-title').textContent = titles[view][0];
+            document.getElementById('page-subtitle').textContent = titles[view][1];
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+            if (view === 'whiteboard') setTimeout(resizeWhiteboard, 60);
+            renderAll();
+        }
+
+        // ---------- PERSISTENCIA LOCAL ----------
+        function loadLocal() {
+            try { const p = localStorage.getItem(LS_PROFILE_KEY); if (p) state.profile = JSON.parse(p); } catch {}
+            try { const st = localStorage.getItem(LS_STATS_KEY); if (st) state.stats = JSON.parse(st); } catch {}
+            try {
+                const raw = localStorage.getItem(LS_DATA_KEY);
+                if (raw) {
+                    const d = JSON.parse(raw);
+                    state.subjects = d.subjects || [];
+                    state.notes = d.notes || [];
+                    state.exams = d.exams || [];
+                    state.quizzes = d.quizzes || [];
+                    return;
+                }
+            } catch {}
+            state.subjects = structuredClone(DEFAULT_DATA.subjects);
+            state.notes = structuredClone(DEFAULT_DATA.notes);
+            state.exams = structuredClone(DEFAULT_DATA.exams);
+            state.quizzes = structuredClone(DEFAULT_DATA.quizzes);
+            saveLocal();
+        }
+        function saveLocal() {
+            localStorage.setItem(LS_DATA_KEY, JSON.stringify({
+                subjects: state.subjects, notes: state.notes, exams: state.exams, quizzes: state.quizzes
+            }));
+        }
+
+        // ---------- PERFIL & AUTH ----------
+        function updateProfileUI() {
+            const name = state.profile.name || 'Invitado';
+            document.getElementById('user-display-name').textContent = name;
+            const avatar = document.getElementById('user-avatar');
+            avatar.textContent = name.slice(0, 2).toUpperCase();
+            avatar.style.background = state.profile.color || '#6366f1';
+            document.getElementById('user-sync-status').innerHTML = `<span id="conn-dot" class="inline-block w-1.5 h-1.5 rounded-full ${state.isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span> ${!state.isConnected ? 'Sin conexión' : state.user ? 'Sesión iniciada' : 'Tocá para ingresar'}`;
+            document.getElementById('btn-sb-logout').classList.toggle('hidden', !state.user);
+            document.getElementById('auth-guest').classList.toggle('hidden', !!state.user);
+        }
+        function openAuthModal() {
+            document.getElementById('local-name-input').value = state.profile.name;
+            document.getElementById('local-color-input').value = state.profile.color;
+            document.getElementById('auth-password').value = '';
+            setAuthMode('login');
+            openModal('modal-auth');
+            if (!state.user) document.getElementById('auth-email').focus();
+        }
+        let authMode = 'login';
+        function setAuthMode(mode) {
+            authMode = mode;
+            const login = mode === 'login';
+            const setText = (id, txt) => { document.getElementById(id).textContent = txt; };
+            showAuthError('');
+            if (state.user) {
+                setText('auth-title', 'Tu cuenta');
+                setText('auth-subtitle', `Ingresaste como ${state.user.email}`);
+                return;
+            }
+            setText('auth-title', login ? 'Ingresá con tu cuenta' : 'Creá tu cuenta');
+            setText('auth-subtitle', login ? 'Así tenés tus materias y apuntes en cualquier dispositivo.' : 'Solo necesitás un email y una contraseña.');
+            setText('auth-submit', login ? 'Entrar' : 'Crear cuenta');
+            setText('auth-switch-text', login ? '¿Todavía no tenés usuario?' : '¿Ya tenés usuario?');
+            setText('auth-switch', login ? 'Crear cuenta nueva' : 'Entrar con mi cuenta');
+            document.getElementById('auth-password').autocomplete = login ? 'current-password' : 'new-password';
+            document.getElementById('auth-password-hint').classList.toggle('hidden', login);
+        }
+        function showAuthError(msg) {
+            const el = document.getElementById('auth-error');
+            el.textContent = msg;
+            el.classList.toggle('hidden', !msg);
+        }
+        function authErrorES(error) {
+            const byCode = {
+                invalid_credentials: 'El email o la contraseña no son correctos.',
+                email_not_confirmed: 'Falta confirmar tu email. Buscá el mensaje en tu casilla.',
+                user_already_exists: 'Ya hay una cuenta con ese email. Probá entrar con ella.',
+                email_exists: 'Ya hay una cuenta con ese email. Probá entrar con ella.',
+                weak_password: 'La contraseña es muy débil. Probá con una más larga.',
+                email_address_invalid: 'Ese email no es válido. Revisá que esté bien escrito.',
+                validation_failed: 'Ese email no es válido. Revisá que esté bien escrito.',
+                signup_disabled: 'Por ahora no se pueden crear cuentas nuevas.',
+                over_request_rate_limit: 'Hiciste muchos intentos seguidos. Esperá unos minutos.',
+                over_email_send_rate_limit: 'Hiciste muchos intentos seguidos. Esperá unos minutos.'
+            };
+            if (byCode[error.code]) return byCode[error.code];
+            if (error.name === 'AuthRetryableFetchError') return 'No pudimos conectarnos. Revisá tu internet y probá de nuevo.';
+            return 'Algo salió mal. Probá de nuevo en un rato.';
+        }
+        async function submitAuth(ev) {
+            ev.preventDefault();
+            const login = authMode === 'login';
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            showAuthError('');
+            if (!email || !password) return showAuthError('Completá tu email y tu contraseña.');
+            if (!login && password.length < 6) return showAuthError('La contraseña tiene que tener 6 caracteres o más.');
+            if (!state.supabaseClient) return showAuthError('No pudimos conectarnos. Revisá tu internet y recargá la página.');
+            const btn = document.getElementById('auth-submit');
+            btn.disabled = true;
+            btn.textContent = login ? 'Entrando...' : 'Creando cuenta...';
+            try {
+                await (login ? supabaseSignIn(email, password) : supabaseSignUp(email, password));
+            } catch (error) {
+                showAuthError(authErrorES(error));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = authMode === 'login' ? 'Entrar' : 'Crear cuenta';
+            }
+        }
+        function saveLocalProfile() {
+            state.profile.name = document.getElementById('local-name-input').value.trim() || 'Estudiante';
+            state.profile.color = document.getElementById('local-color-input').value;
+            localStorage.setItem(LS_PROFILE_KEY, JSON.stringify(state.profile));
+            updateProfileUI(); closeModal('modal-auth'); showToast('Nombre y color guardados');
+        }
+
+        // ---------- SUPABASE ----------
+        async function syncFromSupabase() {
+            if (!state.supabaseClient || !state.user) return;
+            const [s, n, e, q] = await Promise.all([
+                state.supabaseClient.from('subjects').select('*'),
+                state.supabaseClient.from('notes').select('*'),
+                state.supabaseClient.from('exams').select('*'),
+                state.supabaseClient.from('quizzes').select('*')
+            ]);
+            if (!s.error) state.subjects = s.data || [];
+            if (!n.error) state.notes = n.data || [];
+            if (!e.error) state.exams = e.data || [];
+            if (!q.error) state.quizzes = q.data || [];
+            renderAll();
+        }
+        async function initSupabase(url, key) {
+            try {
+                const client = window.supabase.createClient(url, key);
+                state.supabaseClient = client;
+                state.isConnected = true;
+                const sess = await client.auth.getSession();
+                state.user = sess.data?.session?.user || null;
+                if (state.user) await syncFromSupabase();
+            } catch (err) {
+                console.error('No se pudo conectar:', err);
+            }
+            updateProfileUI();
+        }
+        async function supabaseSignIn(email, password) {
+            const { data, error } = await state.supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            state.user = data.user;
+            await syncFromSupabase();
+            updateProfileUI(); closeModal('modal-auth'); showToast('¡Listo, ya entraste!');
+        }
+        async function supabaseSignUp(email, password) {
+            const { data, error } = await state.supabaseClient.auth.signUp({ email, password });
+            if (error) throw error;
+            if (!data.session) {
+                setAuthMode('login');
+                return showToast('Te mandamos un email. Confirmalo y después entrá.', 'info');
+            }
+            state.user = data.user;
+            await syncFromSupabase();
+            updateProfileUI(); closeModal('modal-auth'); showToast('¡Cuenta creada! Ya estás adentro.');
+        }
+        async function supabaseSignOut() {
+            if (state.supabaseClient) await state.supabaseClient.auth.signOut();
+            state.user = null; loadLocal(); updateProfileUI(); renderAll(); closeModal('modal-auth');
+            showToast('Sesión cerrada', 'info');
+        }
+
+        // ---------- RENDER GENERAL ----------
+        function renderAll() {
+            populateSelects();
+            document.getElementById('nav-notes-count').textContent = state.notes.length;
+            document.getElementById('nav-exams-count').textContent = state.exams.filter(e => !e.done).length;
+            document.getElementById('sidebar-subjects-list').innerHTML = state.subjects.map(s => `
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-zinc-400">
+                    <span class="w-2 h-2 rounded-full" style="background:${s.color}"></span>
+                    <span class="truncate">${esc(s.emoji)} ${esc(s.name)}</span>
+                </div>`).join('');
+            renderDashboard();
+            renderNotesList();
+            renderExams();
+            renderSubjects();
+            renderQuizLobby();
+            lucide.createIcons();
+        }
+        function populateSelects() {
+            const opts = state.subjects.map(s => `<option value="${s.id}">${esc(s.emoji)} ${esc(s.name)}</option>`).join('') || '<option value="">General</option>';
+            ['note-subject-input', 'exam-subject', 'qb-subject'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = opts;
+            });
+            const f = document.getElementById('notes-filter-subject');
+            const prev = f.value;
+            f.innerHTML = `<option value="all">Todas las materias</option>${opts}`;
+            if (prev) f.value = prev;
+        }
+
+        function renderDashboard() {
+            const up = state.exams.filter(e => !e.done).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+            if (up.length) {
+                const d = daysUntil(up[0].exam_date);
+                const sub = getSubject(up[0].subject_id);
+                document.getElementById('kpi-next-exam-days').textContent = d === 0 ? '¡Hoy!' : d < 0 ? 'Vencida' : `${d} días`;
+                document.getElementById('kpi-next-exam-name').textContent = `${sub.emoji} ${up[0].title}`;
+            } else {
+                document.getElementById('kpi-next-exam-days').textContent = '--';
+                document.getElementById('kpi-next-exam-name').textContent = 'Sin pruebas pendientes';
+            }
+            document.getElementById('kpi-total-notes').textContent = state.notes.length;
+            document.getElementById('kpi-total-subjects').textContent = `En ${state.subjects.length} materias`;
+            document.getElementById('kpi-quizzes-done').textContent = state.stats.quizzesDone;
+            document.getElementById('kpi-quizzes-avg').textContent = state.stats.quizzesDone ? `Promedio: ${Math.round(state.stats.totalPct / state.stats.quizzesDone)}%` : 'Promedio: --';
+
+            const doneCount = state.exams.filter(e => e.done).length;
+            const totalEx = state.exams.length;
+            const pct = totalEx ? Math.round((doneCount / totalEx) * 100) : 0;
+            document.getElementById('kpi-progress-pct').textContent = `${pct}%`;
+            document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+
+            document.getElementById('dashboard-upcoming-exams').innerHTML = up.slice(0, 4).map(e => {
+                const sub = getSubject(e.subject_id);
+                const d = daysUntil(e.exam_date);
+                const badge = d <= 3 ? 'bg-rose-500/15 text-rose-500' : d <= 7 ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500';
+                return `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold truncate">${esc(sub.emoji)} ${esc(sub.name)} · <span class="font-normal">${esc(e.title)}</span></p>
+                        <p class="text-xs text-slate-500 dark:text-zinc-400 truncate">${esc(e.notes || '')}</p>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${badge}">${d === 0 ? '¡Hoy!' : d < 0 ? 'Vencida' : `${d}d`} · ${formatDateES(e.exam_date)}</span>
+                </div>`;
+            }).join('') || `<p class="text-xs text-slate-400">No tenés pruebas pendientes.</p>`;
+
+            const maxNotes = Math.max(1, ...state.subjects.map(s => state.notes.filter(n => n.subject_id === s.id).length));
+            document.getElementById('dashboard-subject-progress').innerHTML = state.subjects.map(s => {
+                const cnt = state.notes.filter(n => n.subject_id === s.id).length;
+                const w = Math.round((cnt / maxNotes) * 100);
+                return `<div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium">${esc(s.emoji)} ${esc(s.name)}</span>
+                        <span class="text-slate-400">${cnt} apuntes</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200 dark:bg-surface-800 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-300" style="width:${w}%; background:${s.color}"></div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            document.getElementById('dashboard-recent-notes').innerHTML = state.notes.slice(0, 3).map(n => `
+                <button onclick="openNote('${n.id}'); switchView('notes')" class="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-surface-850 hover:border-indigo-500/40 border border-slate-200 dark:border-zinc-800 text-xs font-medium truncate">
+                    ${esc(getSubject(n.subject_id).emoji)} ${esc(n.title)}
+                </button>`).join('');
+        }
+
+        // ---------- EDITOR DE APUNTES (UNDO/REDO + PRIVADOS + COMUNIDAD + IMÁGENES) ----------
+        let noteSaveTimer = null;
+        let notesTab = 'mine';
+
+        function noteUndo() {
+            document.getElementById('note-editor-content').focus();
+            document.execCommand('undo');
+            scheduleNoteSave();
+        }
+        function noteRedo() {
+            document.getElementById('note-editor-content').focus();
+            document.execCommand('redo');
+            scheduleNoteSave();
+        }
+
+        function setNotesTab(tab) {
+            notesTab = tab;
+            const mine = document.getElementById('notes-tab-mine');
+            const pub = document.getElementById('notes-tab-public');
+            const activeCls = 'py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-surface-800 shadow-sm text-indigo-600 dark:text-indigo-300';
+            const idleCls = 'py-1.5 rounded-lg text-[11px] font-semibold text-slate-500';
+            if (mine && pub) {
+                mine.className = tab === 'mine' ? activeCls : idleCls;
+                pub.className = tab === 'public' ? activeCls : idleCls;
+            }
+            renderNotesList();
+        }
+        function updatePublishButtonUI(note) {
+            const btn = document.getElementById('btn-publish-note');
+            const lbl = document.getElementById('lbl-publish-note');
+            if (!btn || !lbl || !note) return;
+            const isPub = !!note.style?.is_public;
+            lbl.textContent = isPub ? 'Público' : 'Privado';
+            btn.className = `px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 ${isPub ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-300' : 'bg-slate-100 dark:bg-surface-850 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300'}`;
+        }
+        function togglePublishActiveNote() {
+            const n = state.notes.find(x => x.id === state.activeNoteId);
+            if (!n) return;
+            n.style = { ...(n.style || {}), is_public: !n.style?.is_public, author: state.profile.name || 'Anónimo' };
+            updatePublishButtonUI(n);
+            scheduleNoteSave();
+            showToast(n.style.is_public ? '¡Apunte publicado para la comunidad!' : 'Apunte pasado a privado', n.style.is_public ? 'success' : 'info');
+        }
+        function triggerNoteImageUpload() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const ed = document.getElementById('note-editor-content');
+                    const img = document.createElement('img');
+                    img.src = ev.target.result;
+                    img.alt = file.name;
+                    ed.appendChild(img);
+                    scheduleNoteSave();
+                    showToast('Imagen agregada al apunte');
+                };
+                reader.readAsDataURL(file);
+            };
+            input.click();
+        }
+        function renderNotesList() {
+            const q = document.getElementById('notes-search').value.toLowerCase();
+            const subF = document.getElementById('notes-filter-subject').value;
+            const myId = state.user?.id || null;
+            const list = [...state.notes]
+                .sort((a, b) => (b.style?.pinned ? 1 : 0) - (a.style?.pinned ? 1 : 0))
+                .filter(n => {
+                    if (notesTab === 'public') return !!n.style?.is_public;
+                    if (myId && n.user_id && n.user_id !== myId) return false;
+                    return true;
+                })
+                .filter(n => (subF === 'all' || n.subject_id === subF) && (!q || (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q)));
+
+            document.getElementById('notes-list').innerHTML = list.map(n => {
+                const sub = getSubject(n.subject_id);
+                const active = n.id === state.activeNoteId;
+                const badge = n.style?.is_public ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Público</span>` : '';
+                return `<button onclick="openNote('${n.id}')" class="w-full text-left p-3 rounded-xl border transition-all ${active ? 'bg-indigo-500/10 border-indigo-500/40' : 'bg-white dark:bg-surface-900 border-slate-200 dark:border-zinc-800 hover:border-indigo-500/30'}">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-semibold" style="color:${sub.color}">${esc(sub.emoji)} ${esc(sub.name)}</span>
+                        <div class="flex items-center gap-1">${badge}${n.style?.pinned ? '<i data-lucide="pin" class="w-3 h-3 text-indigo-500"></i>' : ''}</div>
+                    </div>
+                    <p class="text-xs font-bold truncate">${esc(n.title || 'Sin título')}</p>
+                </button>`;
+            }).join('') || `<p class="text-xs text-slate-400 p-3 text-center">${notesTab === 'public' ? 'Todavía no hay apuntes publicados.' : 'No tenés apuntes acá.'}</p>`;
+            if (!state.activeNoteId && list.length > 0) openNote(list[0].id);
+            lucide.createIcons();
+        }
+        function openNote(id) {
+            const n = state.notes.find(x => x.id === id);
+            if (!n) return;
+            state.activeNoteId = id;
+            const st = n.style || {};
+            document.getElementById('note-title-input').value = n.title || '';
+            document.getElementById('note-subject-input').value = n.subject_id || (state.subjects[0]?.id || '');
+            document.getElementById('note-font-select').value = st.font || 'font-sans';
+            document.getElementById('note-size-select').value = st.size || '16px';
+            document.getElementById('note-paper-select').value = st.paper || 'paper-plain';
+            document.getElementById('note-editor-content').innerHTML = n.content || '';
+            updatePublishButtonUI(n);
+            applyNoteStyle(false);
+            renderNotesList();
+        }
+        async function createNewNote() {
+            const n = {
+                id: genId('note'),
+                user_id: state.user?.id || null,
+                subject_id: state.subjects[0]?.id || null,
+                title: 'Nuevo apunte',
+                content: '',
+                style: { font: 'font-sans', size: '16px', paper: 'paper-plain', pinned: false, is_public: false },
+                updated_at: new Date().toISOString()
+            };
+            if (state.isConnected && state.user) {
+                const { data } = await state.supabaseClient.from('notes').insert({ user_id: state.user.id, subject_id: n.subject_id, title: n.title, content: '', style: n.style }).select().single();
+                if (data) n.id = data.id;
+            }
+            state.notes.unshift(n);
+            saveLocal(); notesTab = 'mine'; setNotesTab('mine'); openNote(n.id); switchView('notes'); showToast('Apunte creado (privado)');
+        }
+        function applyNoteStyle(save = true) {
+            const ed = document.getElementById('note-editor-content');
+            const font = document.getElementById('note-font-select').value;
+            const size = document.getElementById('note-size-select').value;
+            const paper = document.getElementById('note-paper-select').value;
+            ed.className = `min-h-[420px] p-5 rounded-xl outline-none transition-all ${font} ${paper}`;
+            ed.style.fontSize = size;
+            if (save) scheduleNoteSave();
+        }
+        function execFmt(cmd, val = null) { document.execCommand(cmd, false, val); scheduleNoteSave(); }
+        function scheduleNoteSave() {
+            document.getElementById('note-save-status').textContent = 'Guardando...';
+            clearTimeout(noteSaveTimer);
+            noteSaveTimer = setTimeout(async () => {
+                const idx = state.notes.findIndex(x => x.id === state.activeNoteId);
+                if (idx === -1) return;
+                const updated = {
+                    ...state.notes[idx],
+                    title: document.getElementById('note-title-input').value.trim() || 'Sin título',
+                    subject_id: document.getElementById('note-subject-input').value || null,
+                    content: document.getElementById('note-editor-content').innerHTML,
+                    style: {
+                        ...(state.notes[idx].style || {}),
+                        font: document.getElementById('note-font-select').value,
+                        size: document.getElementById('note-size-select').value,
+                        paper: document.getElementById('note-paper-select').value
+                    },
+                    updated_at: new Date().toISOString()
+                };
+                state.notes[idx] = updated;
+                if (state.isConnected && state.user) {
+                    await state.supabaseClient.from('notes').update({ title: updated.title, subject_id: updated.subject_id, content: updated.content, style: updated.style, updated_at: updated.updated_at }).eq('id', updated.id);
+                    document.getElementById('note-save-status').innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5"></i> Guardado en nube`;
+                } else {
+                    saveLocal();
+                    document.getElementById('note-save-status').innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> Guardado local`;
+                }
+                lucide.createIcons(); renderNotesList();
+            }, 350);
+        }
+        function togglePinActiveNote() {
+            const n = state.notes.find(x => x.id === state.activeNoteId);
+            if (!n) return;
+            n.style = { ...(n.style || {}), pinned: !n.style?.pinned };
+            scheduleNoteSave();
+            showToast(n.style.pinned ? 'Apunte fijado' : 'Apunte desfijado', 'info');
+        }
+        async function deleteActiveNote() {
+            if (!state.activeNoteId) return;
+            const id = state.activeNoteId;
+            state.notes = state.notes.filter(x => x.id !== id);
+            state.activeNoteId = state.notes[0]?.id || null;
+            if (state.isConnected && state.user) await state.supabaseClient.from('notes').delete().eq('id', id);
+            else saveLocal();
+            renderNotesList();
+            if (state.activeNoteId) openNote(state.activeNoteId);
+            else document.getElementById('note-editor-content').innerHTML = '';
+            showToast('Apunte eliminado', 'info');
+        }
+
+        // ---------- PIZARRÓN INTERACTIVO (FOTOS COMPARTIDAS COMPRIMIDAS, UNDO/REDO, MOVER, ZOOM/PAN) ----------
+        let wbCanvas, wbCtx, wbBgCanvas, wbBgCtx, wbTool = 'pen', wbBg = 'grid', wbDrawing = false;
+        let wbStartX = 0, wbStartY = 0;
+        let wbItems = [], wbRedoStack = [], wbCurrentStroke = null;
+        let wbView = { x: 0, y: 0, scale: 1 };
+        let wbSelectedId = null, wbDraggingItem = null, wbDragOffset = { x: 0, y: 0 };
+        let wbPanning = false, wbPanStart = { x: 0, y: 0 }, wbPinchDist = null;
+        const wbImgCache = {};
+
+        function makeWbId() { return 'it-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); }
+
+        function initWhiteboard() {
+            wbCanvas = document.getElementById('wb-canvas');
+            wbCtx = wbCanvas.getContext('2d');
+            wbBgCanvas = document.getElementById('wb-bg-canvas');
+            wbBgCtx = wbBgCanvas.getContext('2d');
+            resizeWhiteboard();
+            window.addEventListener('resize', resizeWhiteboard);
+
+            const screenToWorld = (sx, sy) => ({
+                x: (sx - wbView.x) / wbView.scale,
+                y: (sy - wbView.y) / wbView.scale
+            });
+            const getScreenPos = (e) => {
+                const rect = wbCanvas.getBoundingClientRect();
+                const pt = e.touches ? e.touches[0] : (e.changedTouches ? e.changedTouches[0] : e);
+                return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+            };
+
+            const onDown = (e) => {
+                // Pinch con 2 dedos en celular para zoom y paneo
+                if (e.touches && e.touches.length === 2) {
+                    e.preventDefault();
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    wbPinchDist = Math.hypot(dx, dy);
+                    wbDrawing = false; wbDraggingItem = null; wbPanning = false;
+                    return;
+                }
+                const sp = getScreenPos(e);
+                const wp = screenToWorld(sp.x, sp.y);
+
+                // Modo Mover/Zoom pizarra
+                if (wbTool === 'pan') {
+                    wbPanning = true;
+                    wbPanStart = { x: sp.x - wbView.x, y: sp.y - wbView.y };
+                    wbCanvas.style.cursor = 'grabbing';
+                    return;
+                }
+
+                // Modo Seleccionar / Mover textos e imágenes
+                if (wbTool === 'select') {
+                    const hit = hitTestWbItem(wp.x, wp.y);
+                    if (hit) {
+                        wbSelectedId = hit.id;
+                        wbDraggingItem = hit;
+                        wbDragOffset = { x: wp.x - hit.x, y: wp.y - hit.y };
+                        wbRedraw();
+                    } else {
+                        wbSelectedId = null;
+                        wbRedraw();
+                    }
+                    return;
+                }
+
+                // Modo Texto
+                if (wbTool === 'text') {
+                    const txt = prompt('Escribí el texto o fórmula para el pizarrón:');
+                    if (txt) {
+                        const item = { id: makeWbId(), type: 'text', x: wp.x, y: wp.y, text: txt, color: document.getElementById('wb-color').value, size: 18 };
+                        wbItems.push(item); wbRedoStack = []; wbRedraw(); updateWbUndoRedoUI();
+                        broadcastWb('draw', item);
+                    }
+                    return;
+                }
+
+                wbDrawing = true; wbStartX = wp.x; wbStartY = wp.y;
+                if (wbTool === 'pen' || wbTool === 'highlighter' || wbTool === 'eraser') {
+                    wbCurrentStroke = { id: makeWbId(), type: 'stroke', tool: wbTool, color: document.getElementById('wb-color').value, size: Number(document.getElementById('wb-size').value), points: [wp] };
+                }
+            };
+
+            const onMove = (e) => {
+                if (e.touches && e.touches.length === 2 && wbPinchDist) {
+                    e.preventDefault();
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const dist = Math.hypot(dx, dy);
+                    const factor = dist / wbPinchDist;
+                    wbPinchDist = dist;
+                    const rect = wbCanvas.getBoundingClientRect();
+                    const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
+                    const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+                    wbZoomAt(factor, cx, cy);
+                    return;
+                }
+
+                const sp = getScreenPos(e);
+                if (wbPanning) {
+                    e.preventDefault();
+                    wbView.x = sp.x - wbPanStart.x;
+                    wbView.y = sp.y - wbPanStart.y;
+                    wbRedraw();
+                    return;
+                }
+                if (wbDraggingItem) {
+                    e.preventDefault();
+                    const wp = screenToWorld(sp.x, sp.y);
+                    wbDraggingItem.x = wp.x - wbDragOffset.x;
+                    wbDraggingItem.y = wp.y - wbDragOffset.y;
+                    wbRedraw();
+                    return;
+                }
+                if (!wbDrawing) return;
+                e.preventDefault();
+                const wp = screenToWorld(sp.x, sp.y);
+                if (wbCurrentStroke) {
+                    wbCurrentStroke.points.push(wp);
+                    wbRedraw();
+                    wbCtx.save();
+                    wbCtx.translate(wbView.x, wbView.y);
+                    wbCtx.scale(wbView.scale, wbView.scale);
+                    drawWbItem(wbCurrentStroke);
+                    wbCtx.restore();
+                } else {
+                    wbRedraw();
+                    wbCtx.save();
+                    wbCtx.translate(wbView.x, wbView.y);
+                    wbCtx.scale(wbView.scale, wbView.scale);
+                    drawWbItem({ type: wbTool, x1: wbStartX, y1: wbStartY, x2: wp.x, y2: wp.y, color: document.getElementById('wb-color').value, size: Number(document.getElementById('wb-size').value) });
+                    wbCtx.restore();
+                }
+            };
+
+            const onUp = (e) => {
+                wbPinchDist = null;
+                if (wbPanning) {
+                    wbPanning = false;
+                    wbCanvas.style.cursor = wbTool === 'pan' ? 'grab' : 'crosshair';
+                    return;
+                }
+                if (wbDraggingItem) {
+                    broadcastWb('move', { id: wbDraggingItem.id, x: wbDraggingItem.x, y: wbDraggingItem.y });
+                    wbDraggingItem = null;
+                    return;
+                }
+                if (!wbDrawing) return;
+                wbDrawing = false;
+                if (wbCurrentStroke) {
+                    wbItems.push(wbCurrentStroke); wbRedoStack = [];
+                    broadcastWb('draw', wbCurrentStroke);
+                    wbCurrentStroke = null;
+                } else {
+                    const sp = getScreenPos(e);
+                    const wp = screenToWorld(sp.x, sp.y);
+                    const item = { id: makeWbId(), type: wbTool, x1: wbStartX, y1: wbStartY, x2: wp.x, y2: wp.y, color: document.getElementById('wb-color').value, size: Number(document.getElementById('wb-size').value) };
+                    wbItems.push(item); wbRedoStack = [];
+                    broadcastWb('draw', item);
+                }
+                wbRedraw(); updateWbUndoRedoUI();
+            };
+
+            // Rueda del mouse para Zoom
+            wbCanvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const rect = wbCanvas.getBoundingClientRect();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                wbZoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
+            }, { passive: false });
+
+            wbCanvas.addEventListener('mousedown', onDown);
+            wbCanvas.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+            wbCanvas.addEventListener('touchstart', onDown, { passive: false });
+            wbCanvas.addEventListener('touchmove', onMove, { passive: false });
+            wbCanvas.addEventListener('touchend', onUp);
+            updateWbUndoRedoUI();
+        }
+
+        function hitTestWbItem(wx, wy) {
+            for (let i = wbItems.length - 1; i >= 0; i--) {
+                const it = wbItems[i];
+                if (it.type === 'image') {
+                    if (wx >= it.x && wx <= it.x + it.w && wy >= it.y && wy <= it.y + it.h) return it;
+                } else if (it.type === 'text') {
+                    wbCtx.save();
+                    wbCtx.font = `600 ${it.size || 18}px Inter`;
+                    const tw = wbCtx.measureText(it.text).width;
+                    wbCtx.restore();
+                    const th = (it.size || 18) * 1.2;
+                    if (wx >= it.x - 6 && wx <= it.x + tw + 6 && wy >= it.y - th && wy <= it.y + 8) return it;
+                }
+            }
+            return null;
+        }
+
+        function wbZoomAt(factor, cx, cy) {
+            const newScale = Math.min(4, Math.max(0.3, wbView.scale * factor));
+            const ratio = newScale / wbView.scale;
+            wbView.x = cx - (cx - wbView.x) * ratio;
+            wbView.y = cy - (cy - wbView.y) * ratio;
+            wbView.scale = newScale;
+            document.getElementById('wb-zoom-label').textContent = `${Math.round(newScale * 100)}%`;
+            wbRedraw();
+        }
+        function wbZoomBy(factor) {
+            if (!wbCanvas) return;
+            wbZoomAt(factor, wbCanvas.width / 2, wbCanvas.height / 2);
+        }
+        function wbResetView() {
+            wbView = { x: 0, y: 0, scale: 1 };
+            document.getElementById('wb-zoom-label').textContent = '100%';
+            wbRedraw();
+        }
+
+        function resizeWhiteboard() {
+            if (!wbCanvas) return;
+            const parent = wbCanvas.parentElement;
+            const w = parent.clientWidth || 800;
+            const h = parent.clientHeight || 540;
+            wbCanvas.width = w; wbCanvas.height = h;
+            if (wbBgCanvas) { wbBgCanvas.width = w; wbBgCanvas.height = h; }
+            wbRedraw();
+        }
+        function setWbTool(t) {
+            wbTool = t;
+            if (t !== 'select') wbSelectedId = null;
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+            if (wbCanvas) {
+                wbCanvas.style.cursor = t === 'pan' ? 'grab' : t === 'select' ? 'default' : 'crosshair';
+            }
+            wbRedraw();
+        }
+        function setWbBackground(bg) { wbBg = bg; drawWbBackground(); }
+        function placeMathStamp(txt) {
+            const item = { id: makeWbId(), type: 'text', x: (wbCanvas.width / 2 - wbView.x) / wbView.scale - 40, y: (wbCanvas.height / 2 - wbView.y) / wbView.scale, text: txt, color: document.getElementById('wb-color').value, size: 22 };
+            wbItems.push(item); wbRedoStack = []; wbRedraw(); updateWbUndoRedoUI();
+            broadcastWb('draw', item);
+        }
+
+        // Comprime la imagen a JPEG para que viaje en Realtime Broadcast sin exceder el límite de payload
+        function compressImageFile(file, maxDim = 900, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                        const cw = Math.max(1, Math.round(img.width * scale));
+                        const ch = Math.max(1, Math.round(img.height * scale));
+                        const c = document.createElement('canvas');
+                        c.width = cw; c.height = ch;
+                        const ctx = c.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, cw, ch);
+                        ctx.drawImage(img, 0, 0, cw, ch);
+                        const dataUrl = c.toDataURL('image/jpeg', quality);
+                        resolve({ dataUrl, img, w: cw, h: ch });
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function triggerWbImageUpload() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                try {
+                    const { dataUrl, img, w: iw, h: ih } = await compressImageFile(file, 720, 0.7);
+                    const maxDisplayW = Math.min(340, wbCanvas.width * 0.45);
+                    const scale = Math.min(1, maxDisplayW / iw);
+                    const w = Math.round(iw * scale);
+                    const h = Math.round(ih * scale);
+                    const item = {
+                        id: makeWbId(),
+                        type: 'image',
+                        src: dataUrl,
+                        x: Math.round(((wbCanvas.width / 2 - wbView.x) / wbView.scale) - w / 2),
+                        y: Math.round(((wbCanvas.height / 2 - wbView.y) / wbView.scale) - h / 2),
+                        w, h
+                    };
+                    wbImgCache[item.src] = img;
+                    wbItems.push(item); wbRedoStack = [];
+                    wbRedraw(); updateWbUndoRedoUI();
+                    broadcastWb('draw', item);
+                    showToast('Imagen agregada y compartida');
+                } catch {
+                    showToast('No se pudo cargar la imagen', 'error');
+                }
+            };
+            input.click();
+        }
+
+        function drawWbBackground() {
+            if (!wbBgCtx) return;
+            const w = wbBgCanvas.width, h = wbBgCanvas.height;
+            const dark = document.documentElement.classList.contains('dark');
+            wbBgCtx.fillStyle = dark ? '#111116' : '#ffffff';
+            wbBgCtx.fillRect(0, 0, w, h);
+            if (wbBg === 'grid' || wbBg === 'cartesian') {
+                const step = 28 * wbView.scale;
+                const offX = ((wbView.x % step) + step) % step;
+                const offY = ((wbView.y % step) + step) % step;
+                wbBgCtx.strokeStyle = dark ? 'rgba(99,102,241,0.16)' : 'rgba(99,102,241,0.16)';
+                wbBgCtx.lineWidth = 1;
+                for (let x = offX; x < w; x += step) { wbBgCtx.beginPath(); wbBgCtx.moveTo(x, 0); wbBgCtx.lineTo(x, h); wbBgCtx.stroke(); }
+                for (let y = offY; y < h; y += step) { wbBgCtx.beginPath(); wbBgCtx.moveTo(0, y); wbBgCtx.lineTo(w, y); wbBgCtx.stroke(); }
+            }
+            if (wbBg === 'cartesian') {
+                const cx = Math.round((w / 2) * wbView.scale + wbView.x);
+                const cy = Math.round((h / 2) * wbView.scale + wbView.y);
+                wbBgCtx.strokeStyle = dark ? '#a1a1aa' : '#334155';
+                wbBgCtx.lineWidth = 2;
+                wbBgCtx.beginPath(); wbBgCtx.moveTo(0, cy); wbBgCtx.lineTo(w, cy); wbBgCtx.stroke();
+                wbBgCtx.beginPath(); wbBgCtx.moveTo(cx, 0); wbBgCtx.lineTo(cx, h); wbBgCtx.stroke();
+                wbBgCtx.fillStyle = dark ? '#d4d4d8' : '#1e293b';
+                wbBgCtx.font = 'bold 12px Inter';
+                wbBgCtx.fillText('X', w - 18, cy - 8);
+                wbBgCtx.fillText('Y', cx + 8, 16);
+                wbBgCtx.fillText('0', cx + 6, cy + 14);
+            }
+        }
+
+        function drawWbItem(it) {
+            if (it.type === 'image') {
+                if (!wbImgCache[it.src]) {
+                    const img = new Image();
+                    img.onload = () => wbRedraw();
+                    img.src = it.src;
+                    wbImgCache[it.src] = img;
+                } else if (wbImgCache[it.src].complete) {
+                    wbCtx.drawImage(wbImgCache[it.src], it.x, it.y, it.w, it.h);
+                }
+                if (it.id && it.id === wbSelectedId) {
+                    wbCtx.save();
+                    wbCtx.strokeStyle = '#6366f1';
+                    wbCtx.lineWidth = 2 / wbView.scale;
+                    wbCtx.setLineDash([6 / wbView.scale, 4 / wbView.scale]);
+                    wbCtx.strokeRect(it.x - 3, it.y - 3, it.w + 6, it.h + 6);
+                    wbCtx.restore();
+                }
+                return;
+            }
+            wbCtx.save();
+            wbCtx.lineCap = 'round'; wbCtx.lineJoin = 'round';
+            if (it.type === 'stroke') {
+                wbCtx.beginPath();
+                if (it.tool === 'eraser') {
+                    wbCtx.globalCompositeOperation = 'destination-out';
+                    wbCtx.lineWidth = it.size * 4;
+                } else {
+                    wbCtx.globalAlpha = it.tool === 'highlighter' ? 0.35 : 1;
+                    wbCtx.strokeStyle = it.color;
+                    wbCtx.lineWidth = it.tool === 'highlighter' ? it.size * 4 : it.size;
+                }
+                it.points.forEach((p, i) => i ? wbCtx.lineTo(p.x, p.y) : wbCtx.moveTo(p.x, p.y));
+                wbCtx.stroke();
+            } else if (it.type === 'line' || it.type === 'arrow') {
+                wbCtx.strokeStyle = it.color; wbCtx.lineWidth = it.size;
+                wbCtx.beginPath(); wbCtx.moveTo(it.x1, it.y1); wbCtx.lineTo(it.x2, it.y2); wbCtx.stroke();
+                if (it.type === 'arrow') {
+                    const ang = Math.atan2(it.y2 - it.y1, it.x2 - it.x1);
+                    wbCtx.beginPath();
+                    wbCtx.moveTo(it.x2, it.y2);
+                    wbCtx.lineTo(it.x2 - 12 * Math.cos(ang - Math.PI / 6), it.y2 - 12 * Math.sin(ang - Math.PI / 6));
+                    wbCtx.moveTo(it.x2, it.y2);
+                    wbCtx.lineTo(it.x2 - 12 * Math.cos(ang + Math.PI / 6), it.y2 - 12 * Math.sin(ang + Math.PI / 6));
+                    wbCtx.stroke();
+                }
+            } else if (it.type === 'rect') {
+                wbCtx.strokeStyle = it.color; wbCtx.lineWidth = it.size;
+                wbCtx.strokeRect(it.x1, it.y1, it.x2 - it.x1, it.y2 - it.y1);
+            } else if (it.type === 'circle') {
+                wbCtx.strokeStyle = it.color; wbCtx.lineWidth = it.size;
+                const r = Math.hypot(it.x2 - it.x1, it.y2 - it.y1);
+                wbCtx.beginPath(); wbCtx.arc(it.x1, it.y1, r, 0, Math.PI * 2); wbCtx.stroke();
+            } else if (it.type === 'text') {
+                wbCtx.fillStyle = it.color;
+                wbCtx.font = `600 ${it.size || 18}px Inter`;
+                wbCtx.fillText(it.text, it.x, it.y);
+                if (it.id && it.id === wbSelectedId) {
+                    const tw = wbCtx.measureText(it.text).width;
+                    const th = (it.size || 18) * 1.15;
+                    wbCtx.strokeStyle = '#6366f1';
+                    wbCtx.lineWidth = 1.5 / wbView.scale;
+                    wbCtx.setLineDash([5 / wbView.scale, 3 / wbView.scale]);
+                    wbCtx.strokeRect(it.x - 4, it.y - th + 2, tw + 8, th + 4);
+                }
+            }
+            wbCtx.restore();
+        }
+
+        function wbRedraw() {
+            if (!wbCtx) return;
+            drawWbBackground();
+            wbCtx.clearRect(0, 0, wbCanvas.width, wbCanvas.height);
+            wbCtx.save();
+            wbCtx.translate(wbView.x, wbView.y);
+            wbCtx.scale(wbView.scale, wbView.scale);
+            wbItems.forEach(drawWbItem);
+            wbCtx.restore();
+        }
+
+        function updateWbUndoRedoUI() {
+            const u = document.getElementById('btn-wb-undo');
+            const r = document.getElementById('btn-wb-redo');
+            if (u) u.disabled = wbItems.length === 0;
+            if (r) r.disabled = wbRedoStack.length === 0;
+        }
+        function wbUndo() {
+            if (!wbItems.length) return;
+            const popped = wbItems.pop();
+            wbRedoStack.push(popped);
+            wbRedraw(); updateWbUndoRedoUI();
+            broadcastWb('undo', { id: popped.id });
+        }
+        function wbRedo() {
+            if (!wbRedoStack.length) return;
+            const restored = wbRedoStack.pop();
+            wbItems.push(restored);
+            wbRedraw(); updateWbUndoRedoUI();
+            broadcastWb('draw', restored);
+        }
+        function wbClear() {
+            wbItems = []; wbRedoStack = []; wbSelectedId = null; wbRedraw(); updateWbUndoRedoUI();
+            broadcastWb('clear', {});
+        }
+        function wbExportPNG() {
+            const temp = document.createElement('canvas');
+            temp.width = wbCanvas.width; temp.height = wbCanvas.height;
+            const tctx = temp.getContext('2d');
+            if (wbBgCanvas) tctx.drawImage(wbBgCanvas, 0, 0);
+            tctx.drawImage(wbCanvas, 0, 0);
+            const a = document.createElement('a');
+            a.download = `pizarron-${wbRoomCode || 'studysync'}.png`;
+            a.href = temp.toDataURL('image/png'); a.click();
+        }
+
+        let wbRoomCode = null;
+        let wbJoinQueue = Promise.resolve();
+
+        function setWbStatus(kind, text) {
+            const colors = { off: 'bg-slate-400', wait: 'bg-amber-400 animate-pulse', live: 'bg-emerald-400 animate-pulse', error: 'bg-rose-500' };
+            document.getElementById('wb-live-dot').className = `w-2 h-2 rounded-full shrink-0 ${colors[kind]}`;
+            document.getElementById('wb-room-status').textContent = text;
+            if (kind !== 'live') document.getElementById('wb-personas').replaceChildren();
+        }
+        function readRoomCode() {
+            const input = document.getElementById('wb-room-input');
+            input.value = input.value.replace(/\s+/g, '').toUpperCase();
+            if (!input.value) {
+                showToast('Escribí o pegá el código de la sala', 'error');
+                input.focus();
+            }
+            return input.value;
+        }
+        async function copyText(text) {
+            try { await navigator.clipboard.writeText(text); return true; } catch {}
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta); ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch {}
+            ta.remove();
+            return ok;
+        }
+        async function createRoom() {
+            const code = `SALA-${Math.floor(1000 + Math.random() * 9000)}`;
+            document.getElementById('wb-room-input').value = code;
+            const copying = copyText(code);
+            joinWhiteboardRoom(true);
+            if (await copying) showToast('Código copiado, pasáselo a tus amigos');
+            else showToast(`Tu sala es ${code}. Pasales el código a tus amigos`, 'info');
+        }
+        async function copyRoomCode() {
+            const code = readRoomCode();
+            if (!code) return;
+            if (await copyText(code)) showToast(`Código ${code} copiado`);
+            else showToast('No se pudo copiar. Copialo a mano desde el campo', 'error');
+        }
+        function joinWhiteboardRoom(silent = false) {
+            const code = readRoomCode();
+            if (!code) return;
+            if (!state.supabaseClient) {
+                setWbStatus('error', 'Sin conexión');
+                return showToast('No pudimos conectarnos. Revisá tu internet y recargá la página.', 'error');
+            }
+            wbRoomCode = code;
+            setWbStatus('wait', `Entrando a ${code}...`);
+            wbJoinQueue = wbJoinQueue.then(() => connectToRoom(code, silent)).catch((err) => {
+                console.error('Error al entrar a la sala:', err);
+                if (wbRoomCode === code) setWbStatus('error', `No se pudo entrar a ${code}`);
+            });
+        }
+        async function connectToRoom(code, silent) {
+            if (code !== wbRoomCode) return;
+            if (state.wbChannel) {
+                const old = state.wbChannel;
+                state.wbChannel = null;
+                await state.supabaseClient.removeChannel(old);
+            }
+            const ch = state.supabaseClient.channel(`room:${code}`, { config: { broadcast: { self: false } } });
+            state.wbChannel = ch;
+            let announced = silent;
+            ch.on('broadcast', { event: 'draw' }, ({ payload }) => {
+                  wbItems.push(payload);
+                  wbRedraw();
+                  updateWbUndoRedoUI();
+              })
+              .on('broadcast', { event: 'move' }, ({ payload }) => {
+                  const found = wbItems.find(x => x.id === payload.id);
+                  if (found) { found.x = payload.x; found.y = payload.y; wbRedraw(); }
+              })
+              .on('broadcast', { event: 'undo' }, ({ payload }) => {
+                  const idx = wbItems.findIndex(x => x.id === payload.id);
+                  if (idx !== -1) wbItems.splice(idx, 1);
+                  wbRedraw(); updateWbUndoRedoUI();
+              })
+              .on('broadcast', { event: 'clear' }, () => {
+                  wbItems = []; wbRedoStack = []; wbRedraw(); updateWbUndoRedoUI();
+              })
+              .on('presence', { event: 'sync' }, () => {
+                  if (state.wbChannel !== ch || wbRoomCode !== code) return;
+                  const count = Object.keys(ch.presenceState()).length || 1;
+                  setWbStatus('live', `En ${code} · ${count} ${count === 1 ? 'persona' : 'personas'}`);
+                  pintarPersonas(ch.presenceState());
+              })
+              .subscribe(async (status) => {
+                  if (state.wbChannel !== ch || wbRoomCode !== code) return;
+                  if (status === 'SUBSCRIBED') {
+                      setWbStatus('live', `En ${code}`);
+                      if (!announced) showToast(`Entraste a la sala ${code}`);
+                      announced = true;
+                      await ch.track(miPresencia());
+                  } else {
+                      setWbStatus('error', `Sin conexión con ${code}. Tocá Unirse para reintentar`);
+                  }
+              });
+        }
+        function broadcastWb(event, payload) {
+            if (state.wbChannel) state.wbChannel.send({ type: 'broadcast', event, payload });
+        }
+
+        // ---------- CALCULADORA CIENTÍFICA ----------
+        let calcExpr = '';
+        function toggleCalculator() { document.getElementById('calc-widget').classList.toggle('hidden'); lucide.createIcons(); }
+        function calcInput(v) { calcExpr += v; document.getElementById('calc-display').value = calcExpr || '0'; }
+        function calcClear() { calcExpr = ''; document.getElementById('calc-display').value = '0'; document.getElementById('calc-history').textContent = ''; }
+        function calcBackspace() { calcExpr = calcExpr.slice(0, -1); document.getElementById('calc-display').value = calcExpr || '0'; }
+        function calcEval() {
+            try {
+                const expr = calcExpr
+                    .replace(/π/g, 'Math.PI')
+                    .replace(/e/g, 'Math.E')
+                    .replace(/√\(/g, 'Math.sqrt(')
+                    .replace(/sin\(/g, 'Math.sin(')
+                    .replace(/cos\(/g, 'Math.cos(')
+                    .replace(/tan\(/g, 'Math.tan(')
+                    .replace(/log\(/g, 'Math.log10(')
+                    .replace(/ln\(/g, 'Math.log(')
+                    .replace(/\^/g, '**');
+                const res = Function(`"use strict"; return (${expr})`)();
+                document.getElementById('calc-history').textContent = calcExpr + ' =';
+                calcExpr = String(Number.isFinite(res) ? Number(res.toFixed(8)) : 'Error');
+                document.getElementById('calc-display').value = calcExpr;
+            } catch {
+                document.getElementById('calc-display').value = 'Error';
+                calcExpr = '';
+            }
+        }
+        function pasteCalcToWhiteboard() {
+            const val = document.getElementById('calc-display').value;
+            switchView('whiteboard');
+            setTimeout(() => placeMathStamp(`= ${val}`), 120);
+        }
+        (() => {
+            const w = document.getElementById('calc-widget'), h = document.getElementById('calc-header');
+            let drag = false, dx = 0, dy = 0;
+            h.addEventListener('mousedown', e => { drag = true; dx = e.clientX - w.offsetLeft; dy = e.clientY - w.offsetTop; });
+            window.addEventListener('mousemove', e => { if (!drag) return; w.style.left = `${e.clientX - dx}px`; w.style.top = `${e.clientY - dy}px`; w.style.right = 'auto'; w.style.bottom = 'auto'; });
+            window.addEventListener('mouseup', () => drag = false);
+        })();
+
+        // ---------- QUIZZES ----------
+        let qQueue = [], qIndex = 0, qScore = 0, qLastFilter = 'all';
+        function renderQuizLobby() {
+            const grid = document.getElementById('quiz-cards-grid');
+            const cards = [{ id: 'all', name: 'Mix Aleatorio', emoji: '🎲', color: '#6366f1', count: state.quizzes.length }]
+                .concat(state.subjects.map(s => ({ ...s, count: state.quizzes.filter(q => q.subject_id === s.id).length })));
+            grid.innerHTML = cards.map(c => `
+                <div class="p-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 flex flex-col justify-between gap-4 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl" style="background:${c.color}20">${esc(c.emoji)}</div>
+                        <div>
+                            <h4 class="font-bold text-sm">${esc(c.name)}</h4>
+                            <p class="text-xs text-slate-500">${c.count} preguntas</p>
+                        </div>
+                    </div>
+                    <button onclick="startQuiz('${c.id}')" ${c.count === 0 ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-semibold ${c.count ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-surface-800 text-slate-400 cursor-not-allowed'}">
+                        ${c.count ? 'Jugar Quiz' : 'Sin preguntas'}
+                    </button>
+                </div>`).join('');
+        }
+        function startQuiz(subId) {
+            qLastFilter = subId;
+            const pool = subId === 'all' ? [...state.quizzes] : state.quizzes.filter(q => q.subject_id === subId);
+            if (!pool.length) return showToast('Agregá preguntas primero', 'info');
+            qQueue = pool.sort(() => Math.random() - 0.5).slice(0, 8);
+            qIndex = 0; qScore = 0;
+            switchView('quizzes');
+            document.getElementById('quiz-lobby').classList.add('hidden');
+            document.getElementById('quiz-summary').classList.add('hidden');
+            document.getElementById('quiz-player').classList.remove('hidden');
+            renderQuizQuestion();
+        }
+        function renderQuizQuestion() {
+            const q = qQueue[qIndex];
+            const sub = getSubject(q.subject_id);
+            document.getElementById('qp-subject-badge').textContent = `${sub.emoji} ${sub.name}`;
+            document.getElementById('qp-progress-text').textContent = `Pregunta ${qIndex + 1} de ${qQueue.length}`;
+            document.getElementById('qp-score-text').textContent = `Puntos: ${qScore}`;
+            document.getElementById('qp-progress-bar').style.width = `${(qIndex / qQueue.length) * 100}%`;
+            document.getElementById('qp-question').textContent = q.question;
+            document.getElementById('qp-feedback').classList.add('hidden');
+            document.getElementById('qp-next-btn').classList.add('hidden');
+            document.getElementById('qp-options').innerHTML = q.options.map((opt, i) => `
+                <button onclick="answerQuiz(${i})" class="qp-opt w-full text-left p-3.5 rounded-xl bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-zinc-700 hover:border-indigo-500 text-sm font-medium transition-all">${esc(opt)}</button>`).join('');
+        }
+        function answerQuiz(i) {
+            const q = qQueue[qIndex];
+            const ok = i === q.correct_index;
+            if (ok) qScore++;
+            document.querySelectorAll('.qp-opt').forEach((b, idx) => {
+                b.disabled = true;
+                if (idx === q.correct_index) b.className = 'w-full text-left p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-700 dark:text-emerald-300 text-sm font-semibold';
+                else if (idx === i) b.className = 'w-full text-left p-3.5 rounded-xl bg-rose-500/20 border border-rose-500 text-rose-700 dark:text-rose-300 text-sm font-semibold';
+            });
+            const fb = document.getElementById('qp-feedback');
+            fb.className = `p-3.5 rounded-xl text-xs font-semibold ${ok ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`;
+            fb.textContent = ok ? '¡Correcto!' : `Incorrecto. La correcta era: ${q.options[q.correct_index]}`;
+            fb.classList.remove('hidden');
+            document.getElementById('qp-next-btn').classList.remove('hidden');
+        }
+        function nextQuizQuestion() {
+            qIndex++;
+            if (qIndex >= qQueue.length) {
+                const pct = Math.round((qScore / qQueue.length) * 100);
+                state.stats.quizzesDone++; state.stats.totalPct += pct;
+                localStorage.setItem(LS_STATS_KEY, JSON.stringify(state.stats));
+                document.getElementById('quiz-player').classList.add('hidden');
+                document.getElementById('quiz-summary').classList.remove('hidden');
+                document.getElementById('qs-score-big').textContent = `${qScore} / ${qQueue.length} (${pct}%)`;
+                document.getElementById('qs-message').textContent = pct >= 80 ? '¡Excelente nivel! Seguí así.' : 'Buen repaso, ¡volvé a intentar para mejorar!';
+                renderDashboard();
+            } else {
+                renderQuizQuestion();
+            }
+        }
+        function replayLastQuiz() { startQuiz(qLastFilter); }
+        function exitQuiz() {
+            document.getElementById('quiz-player').classList.add('hidden');
+            document.getElementById('quiz-summary').classList.add('hidden');
+            document.getElementById('quiz-lobby').classList.remove('hidden');
+        }
+        function openQuizBuilderModal() { openModal('modal-quiz-builder'); }
+        async function saveCustomQuestion(e) {
+            e.preventDefault();
+            const q = {
+                id: genId('q'),
+                subject_id: document.getElementById('qb-subject').value || null,
+                question: document.getElementById('qb-question').value.trim(),
+                options: [0, 1, 2, 3].map(i => document.getElementById(`qb-opt-${i}`).value.trim()),
+                correct_index: Number(document.getElementById('qb-answer').value)
+            };
+            if (state.isConnected && state.user) {
+                const { data } = await state.supabaseClient.from('quizzes').insert({ user_id: state.user.id, subject_id: q.subject_id, question: q.question, options: q.options, correct_index: q.correct_index }).select().single();
+                if (data) q.id = data.id;
+            }
+            state.quizzes.push(q); saveLocal(); closeModal('modal-quiz-builder'); renderQuizLobby(); showToast('Pregunta agregada');
+        }
+
+        // ---------- PRUEBAS ----------
+        function setExamFilter(f) {
+            state.examFilter = f;
+            ['upcoming', 'completed', 'all'].forEach(t => {
+                document.getElementById(`exam-tab-${t}`).className = t === f ? 'px-3.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' : 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-500';
+            });
+            renderExams();
+        }
+        function renderExams() {
+            const list = state.exams.filter(e => state.examFilter === 'upcoming' ? !e.done : state.examFilter === 'completed' ? e.done : true).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+            document.getElementById('exams-grid').innerHTML = list.map(e => {
+                const sub = getSubject(e.subject_id);
+                const d = daysUntil(e.exam_date);
+                return `<div class="p-4 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h4 class="font-bold text-sm">${esc(sub.emoji)} ${esc(sub.name)}</h4>
+                            <p class="text-[11px] text-slate-400">${formatDateES(e.exam_date)}</p>
+                        </div>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${e.done ? 'bg-emerald-500/15 text-emerald-500' : d <= 3 ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500'}">${e.done ? `Rendida ${esc(e.grade || '')}` : `${d}d`}</span>
+                    </div>
+                    <p class="text-xs font-semibold">${esc(e.title)}</p>
+                    <p class="text-xs text-slate-500 dark:text-zinc-400">${esc(e.notes || '')}</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-800">
+                        <button onclick="toggleExam('${e.id}')" class="text-xs font-semibold text-emerald-500">${e.done ? 'Reabrir' : 'Marcar rendida'}</button>
+                        <div class="flex gap-3">
+                            <button onclick="editExam('${e.id}')" class="text-xs text-indigo-500">Editar</button>
+                            <button onclick="deleteExam('${e.id}')" class="text-xs text-rose-500">Eliminar</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('') || `<p class="text-sm text-slate-400">No hay pruebas acá.</p>`;
+        }
+        function openExamModal() {
+            document.getElementById('modal-exam-title').textContent = 'Nueva Prueba';
+            document.getElementById('exam-id').value = '';
+            document.getElementById('exam-title').value = '';
+            document.getElementById('exam-date').value = offsetDate(7);
+            document.getElementById('exam-grade').value = '';
+            document.getElementById('exam-notes').value = '';
+            document.getElementById('exam-done').checked = false;
+            openModal('modal-exam');
+        }
+        function editExam(id) {
+            const e = state.exams.find(x => x.id === id); if (!e) return;
+            document.getElementById('modal-exam-title').textContent = 'Editar Prueba';
+            document.getElementById('exam-id').value = e.id;
+            document.getElementById('exam-subject').value = e.subject_id;
+            document.getElementById('exam-title').value = e.title;
+            document.getElementById('exam-date').value = e.exam_date;
+            document.getElementById('exam-grade').value = e.grade || '';
+            document.getElementById('exam-notes').value = e.notes || '';
+            document.getElementById('exam-done').checked = !!e.done;
+            openModal('modal-exam');
+        }
+        async function saveExam(ev) {
+            ev.preventDefault();
+            const existingId = document.getElementById('exam-id').value;
+            const ex = {
+                id: existingId || genId('ex'),
+                subject_id: document.getElementById('exam-subject').value || null,
+                title: document.getElementById('exam-title').value.trim(),
+                exam_date: document.getElementById('exam-date').value,
+                grade: document.getElementById('exam-grade').value.trim(),
+                notes: document.getElementById('exam-notes').value.trim(),
+                done: document.getElementById('exam-done').checked
+            };
+            if (existingId) {
+                const idx = state.exams.findIndex(x => x.id === existingId);
+                if (idx !== -1) state.exams[idx] = ex;
+                if (state.isConnected && state.user) await state.supabaseClient.from('exams').update({ subject_id: ex.subject_id, title: ex.title, exam_date: ex.exam_date, grade: ex.grade, notes: ex.notes, done: ex.done }).eq('id', existingId);
+            } else {
+                if (state.isConnected && state.user) {
+                    const { data } = await state.supabaseClient.from('exams').insert({ user_id: state.user.id, subject_id: ex.subject_id, title: ex.title, exam_date: ex.exam_date, grade: ex.grade, notes: ex.notes, done: ex.done }).select().single();
+                    if (data) ex.id = data.id;
+                }
+                state.exams.push(ex);
+            }
+            saveLocal(); closeModal('modal-exam'); renderAll(); showToast('Prueba guardada');
+        }
+        async function toggleExam(id) {
+            const e = state.exams.find(x => x.id === id); if (!e) return;
+            e.done = !e.done;
+            if (state.isConnected && state.user) await state.supabaseClient.from('exams').update({ done: e.done }).eq('id', id);
+            else saveLocal();
+            renderAll();
+        }
+        async function deleteExam(id) {
+            state.exams = state.exams.filter(x => x.id !== id);
+            if (state.isConnected && state.user) await state.supabaseClient.from('exams').delete().eq('id', id);
+            else saveLocal();
+            renderAll(); showToast('Prueba eliminada', 'info');
+        }
+
+        // ---------- MATERIAS ----------
+        function renderSubjects() {
+            document.getElementById('subjects-grid').innerHTML = state.subjects.map(s => `
+                <div class="p-4 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-zinc-800 flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-xl" style="background:${s.color}20">${esc(s.emoji)}</div>
+                        <div><h4 class="font-bold text-sm">${esc(s.name)}</h4><p class="text-xs text-slate-400">${state.notes.filter(n => n.subject_id === s.id).length} apuntes</p></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="editSubject('${s.id}')" class="p-2 text-slate-400 hover:text-indigo-500" title="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button onclick="deleteSubject('${s.id}')" class="p-2 text-slate-400 hover:text-rose-500" title="Eliminar"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                </div>`).join('');
+        }
+        function openSubjectModal() {
+            document.getElementById('modal-subject-title').textContent = 'Nueva Materia';
+            document.getElementById('subject-id').value = '';
+            document.getElementById('subject-name').value = '';
+            document.getElementById('subject-emoji').value = '📚';
+            document.getElementById('subject-color').value = '#6366f1';
+            openModal('modal-subject');
+        }
+        function editSubject(id) {
+            const s = state.subjects.find(x => x.id === id); if (!s) return;
+            document.getElementById('modal-subject-title').textContent = 'Editar Materia';
+            document.getElementById('subject-id').value = s.id;
+            document.getElementById('subject-name').value = s.name;
+            document.getElementById('subject-emoji').value = s.emoji;
+            document.getElementById('subject-color').value = s.color;
+            openModal('modal-subject');
+        }
+        async function saveSubject(e) {
+            e.preventDefault();
+            const existingId = document.getElementById('subject-id').value;
+            const s = {
+                id: existingId || genId('sub'),
+                name: document.getElementById('subject-name').value.trim(),
+                emoji: document.getElementById('subject-emoji').value || '📚',
+                color: document.getElementById('subject-color').value
+            };
+            if (existingId) {
+                const idx = state.subjects.findIndex(x => x.id === existingId);
+                if (idx !== -1) state.subjects[idx] = s;
+                if (state.isConnected && state.user) await state.supabaseClient.from('subjects').update({ name: s.name, emoji: s.emoji, color: s.color }).eq('id', existingId);
+            } else {
+                if (state.isConnected && state.user) {
+                    const { data } = await state.supabaseClient.from('subjects').insert({ user_id: state.user.id, name: s.name, emoji: s.emoji, color: s.color }).select().single();
+                    if (data) s.id = data.id;
+                }
+                state.subjects.push(s);
+            }
+            saveLocal(); closeModal('modal-subject'); renderAll(); showToast('Materia guardada');
+        }
+        async function deleteSubject(id) {
+            state.subjects = state.subjects.filter(s => s.id !== id);
+            if (state.isConnected && state.user) await state.supabaseClient.from('subjects').delete().eq('id', id);
+            else saveLocal();
+            renderAll(); showToast('Materia eliminada', 'info');
+        }
+
+        // ---------- INICIO ----------
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem(LS_THEME_KEY);
+            applyTheme(savedTheme !== 'light');
+            loadLocal();
+            updateProfileUI();
+            initWhiteboard();
+            switchView('dashboard');
+
+            initSupabase('https://wshrcyeyjymtqmwaxqop.supabase.co', 'sb_publishable_Q9AhLM-LBnFZlgwEcw7IRQ_1wqQBgDw');
+        });
+    </script>
+
+    <script>
+        // ---------- REINICIO (una sola vez en cada navegador) ----------
+        try {
+            if (!localStorage.getItem('studysync_reinicio_1')) {
+                Object.keys(localStorage).filter(k => k.startsWith('studysync_') && !k.includes('theme')).forEach(k => localStorage.removeItem(k));
+                localStorage.setItem('studysync_reinicio_1', '1');
+            }
+        } catch {}
+        // ---------- PERSONAS EN EL PIZARRÓN ----------
+        let miniFoto = { origen: null, chica: null };
+        function miPresencia() {
+            return { nombre: state.profile.name || 'Invitado', color: state.profile.color, foto: miniFoto.chica };
+        }
+        function actualizarPresencia() {
+            const origen = leer(claveFoto());
+            const enviar = () => state.wbChannel?.track(miPresencia());
+            if (!origen) { miniFoto = { origen, chica: null }; return enviar(); }
+            if (origen === miniFoto.origen) return enviar();
+            const img = new Image();
+            img.onload = () => {
+                const c = document.createElement('canvas'); c.width = c.height = 80;
+                const lado = Math.min(img.width, img.height);
+                c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 80, 80);
+                miniFoto = { origen, chica: c.toDataURL('image/jpeg', 0.7) };
+                enviar();
+            };
+            img.src = origen;
+        }
+        function pintarPersonas(presencia) {
+            document.getElementById('wb-personas').replaceChildren(...Object.values(presencia).map(([p]) => {
+                const nombre = String(p?.nombre || 'Invitado').slice(0, 30);
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'persona';
+                b.dataset.nombre = nombre; b.setAttribute('aria-label', nombre);
+                if (/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p?.foto || '')) b.style.background = `url("${p.foto}") center/cover`;
+                else { b.style.background = /^#[0-9a-f]{6}$/i.test(p?.color) ? p.color : '#4e927b'; b.textContent = nombre.slice(0, 1).toUpperCase(); }
+                b.onclick = () => b.classList.toggle('ver');
+                return b;
+            }));
+        }
+        // ---------- PERSONALIZACIÓN ----------
+        const COLORES = {
+            Salvia: ['167 209 190','120 180 157','78 146 123','58 120 100','46 96 80'],
+            Cielo: ['170 204 235','118 170 218','70 134 190','52 108 160','42 88 132'],
+            Lavanda: ['205 190 232','172 150 214','137 112 186','113 90 160','92 72 134'],
+            Rosa: ['242 188 202','226 140 164','194 94 124','165 72 102','137 58 84'],
+            Miel: ['238 204 140','214 166 82','170 120 40','141 97 28','116 79 22']
+        };
+        const FONDOS = { Bosque:['#eef3ee','#171d1b'], Niebla:['#eef1f5','#171a20'], Durazno:['#fbeee6','#211a18'], Lila:['#f2eef8','#1c1923'], Arena:['#f4efe4','#1e1b16'], Noche:['#e8ecf4','#0e1220'] };
+        const leer = k => { try { return localStorage.getItem('studysync_' + k); } catch { return null; } };
+        const guardar = (k, v) => {
+            try { v ? localStorage.setItem('studysync_' + k, v) : localStorage.removeItem('studysync_' + k); }
+            catch { showToast('No hay espacio para guardar. Probá con otra imagen', 'error'); }
+        };
+        const claveFoto = () => 'foto_' + (state.user?.id || 'local');
+        function aplicarLook() {
+            const color = COLORES[leer('color')] ? leer('color') : 'Salvia';
+            const fondo = FONDOS[leer('fondo')] ? leer('fondo') : 'Bosque';
+            const root = document.documentElement.style;
+            [300,400,500,600,700].forEach((n, i) => root.setProperty('--a' + n, COLORES[color][i]));
+            root.setProperty('--bg', FONDOS[fondo][0]); root.setProperty('--bgd', FONDOS[fondo][1]);
+            const img = leer('imagen');
+            img ? root.setProperty('--foto', `url("${img}")`) : root.removeProperty('--foto');
+            const boton = (tipo, nombre, bg, activo) => `<button class="op" style="background:${bg}" aria-pressed="${activo}" onclick="guardar('${tipo}','${nombre}'); aplicarLook()">${nombre}</button>`;
+            document.getElementById('op-color').innerHTML = Object.entries(COLORES).map(([n, c]) => boton('color', n, `rgb(${c[0]})`, n === color)).join('');
+            document.getElementById('op-fondo').innerHTML = Object.entries(FONDOS).map(([n, c]) => boton('fondo', n, c[0], n === fondo)).join('');
+        }
+        async function subirImagen(input, tipo) {
+            const file = input.files[0]; input.value = '';
+            if (!file) return;
+            try {
+                const { dataUrl } = await compressImageFile(file, tipo === 'foto' ? 256 : 1600, 0.75);
+                guardar(tipo === 'foto' ? claveFoto() : 'imagen', dataUrl);
+                aplicarLook(); updateProfileUI();
+            } catch { showToast('No se pudo cargar la imagen', 'error'); }
+        }
+        function quitarImagen(tipo) { guardar(tipo === 'foto' ? claveFoto() : 'imagen', null); aplicarLook(); updateProfileUI(); }
+        const perfilBase = updateProfileUI;
+        updateProfileUI = function () {
+            perfilBase();
+            const foto = leer(claveFoto()), a = document.getElementById('user-avatar');
+            if (foto) { a.textContent = ''; a.style.background = `url("${foto}") center/cover`; }
+            document.getElementById('foto-previa').style.background = foto ? `url("${foto}") center/cover` : '';
+            actualizarPresencia();
+        };
+        // Cierre suave de ventanas
+        const cierres = {}, abrirBase = openModal, cerrarBase = closeModal;
+        openModal = function (id) { clearTimeout(cierres[id]); document.getElementById(id).classList.remove('closing'); abrirBase(id); };
+        closeModal = function (id) {
+            document.getElementById(id).classList.add('closing');
+            cierres[id] = setTimeout(() => { cerrarBase(id); document.getElementById(id).classList.remove('closing'); }, 220);
+        };
+        // ---------- ANIMACIONES ELEGIBLES ----------
+        const ANIMS = { pantallas:'Cambio de pantalla', tarjetas:'Tarjetas y barras', ventanas:'Ventanas', botones:'Botones', onda:'Onda al tocar', numeros:'Números de la cuenta', avisos:'Avisos', desenfoque:'Efectos de desenfoque' };
+        let apagadas = new Set((leer('anim') || '').split(',').filter(k => ANIMS[k]));
+        function aplicarAnim() {
+            Object.keys(ANIMS).forEach(k => document.documentElement.classList.toggle('no-' + k, apagadas.has(k)));
+            document.getElementById('op-anim').innerHTML = Object.entries(ANIMS).map(([k, n]) =>
+                `<label class="flex justify-between items-center py-1 text-sm cursor-pointer">${n}<input type="checkbox" class="w-5 h-5 accent-indigo-600" ${apagadas.has(k) ? '' : 'checked'} onchange="cambiarAnim('${k}', this.checked)"></label>`).join('');
+        }
+        function guardarAnim() { guardar('anim', [...apagadas].join(',')); aplicarAnim(); }
+        function cambiarAnim(k, on) { on ? apagadas.delete(k) : apagadas.add(k); guardarAnim(); }
+        function todasAnim(on) { apagadas = new Set(on ? [] : Object.keys(ANIMS)); guardarAnim(); }
+        const verBase = switchView; let finEntrada;
+        switchView = function (view) {
+            const main = document.querySelector('main');
+            clearTimeout(finEntrada); main.classList.add('entrando');
+            verBase(view);
+            finEntrada = setTimeout(() => main.classList.remove('entrando'), 1200);
+        };
+        document.addEventListener('pointerdown', e => {
+            if (apagadas.has('onda') || !e.target.closest('button') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const o = document.createElement('span');
+            o.className = 'onda'; o.style.left = e.clientX + 'px'; o.style.top = e.clientY + 'px';
+            document.body.appendChild(o); setTimeout(() => o.remove(), 600);
+        });
+        aplicarAnim();
+        // ---------- CUENTA REGRESIVA ----------
+        const INICIO_CLASES = new Date(2027, 2, 3, 0, 0, 0); // 3 de marzo de 2027
+        function actualizarCuenta() {
+            const t = Math.max(0, Math.floor((INICIO_CLASES - Date.now()) / 1000));
+            const partes = { d: Math.floor(t / 86400), h: Math.floor(t / 3600) % 24, m: Math.floor(t / 60) % 60, s: t % 60 };
+            for (const [k, n] of Object.entries(partes)) {
+                const el = document.getElementById('c-' + k), txt = k === 'd' ? String(n) : String(n).padStart(2, '0');
+                if (el.textContent !== txt) { el.textContent = txt; el.classList.remove('tic'); void el.offsetWidth; el.classList.add('tic'); }
+            }
+            if (!t) document.getElementById('cuenta-texto').textContent = '¡Empezaron las clases!';
+        }
+        aplicarLook(); actualizarCuenta(); setInterval(actualizarCuenta, 1000);
+    </script>
+</body>
+</html>
